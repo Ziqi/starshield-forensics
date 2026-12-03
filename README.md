@@ -4,12 +4,16 @@
 [![OpenSSF Scorecard](https://img.shields.io/endpoint?url=https%3A%2F%2Fziqi.github.io%2Fstarshield%2Fscorecard.json)](https://github.com/Ziqi/starshield-forensics/actions/workflows/scorecard.yml)
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://github.com/Ziqi/starshield-forensics/attestations)
 [![PyPI](https://img.shields.io/pypi/v/starshield-forensics?label=PyPI%20%28PEP%20740%29&color=blue)](https://pypi.org/project/starshield-forensics/)
+[![Featured in This Week in 4n6](https://img.shields.io/badge/Featured_in-This_Week_in_4n6_(Week_48)-0f766e)](https://thisweekin4n6.com/2026/11/29/week-48-2026/)
+[![Forensic Focus Directory](https://img.shields.io/badge/Forensic_Focus-DFIR_Tool_Directory-1d4ed8)](https://www.forensicfocus.com/dfir-tool-directory/)
 
 > **English** | **[简体中文 (`README.zh-CN.md`)](./README.zh-CN.md)**
 
 > **Offline Read-Only Chromium & Electron LevelDB `.log` / Snappy `.ldb` SSTable / `MANIFEST` Carver, PNG/JPEG/PDF Container Structure Inspector, Mathematical Check-Digit Verifier & Structural `MCP` Server**
 >
 > **Author:** [Ziqi Xiao](https://ziqi.github.io/starshield/) (`@Ziqi`) · **PyPI:** [`starshield-forensics 0.4.1`](https://pypi.org/project/starshield-forensics/) · **Homebrew:** [`Ziqi/tap/starshield-forensics`](https://github.com/Ziqi/homebrew-tap) · **Concept DOI:** [`10.5281/zenodo.24145804`](https://doi.org/10.5281/zenodo.24145804) *(currently resolves to archived `v0.3.7`)* · **License:** MIT (`REUSE 3.3`) · **Runtime:** Python >= 3.10 (stdlib only, zero network calls, zero LLM dependencies)
+>
+> **Community & Directory Recognition:** Featured in [**This Week in 4n6** (`Week 48 – 2026`, both *Articles/Posts* & *Software Releases*)](https://thisweekin4n6.com/2026/11/29/week-48-2026/) · Listed in the [**Forensic Focus** Official DFIR Tool Directory](https://www.forensicfocus.com/dfir-tool-directory/) · Upstream 1-bit Castagnoli `CRC32C` WAL verification report at [`google/dfindexeddb#92`](https://github.com/google/dfindexeddb/issues/92) · Verified on [`FLOSS/fund`](https://dir.floss.fund/)
 
 ---
 

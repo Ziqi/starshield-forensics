@@ -4,11 +4,14 @@
 [![OpenSSF Scorecard](https://img.shields.io/endpoint?url=https%3A%2F%2Fziqi.github.io%2Fstarshield%2Fscorecard.json)](https://github.com/Ziqi/starshield-forensics/actions/workflows/scorecard.yml)
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://github.com/Ziqi/starshield-forensics/attestations)
 [![PyPI](https://img.shields.io/pypi/v/starshield-forensics?label=PyPI%20%28PEP%20740%29&color=blue)](https://pypi.org/project/starshield-forensics/)
+[![Featured in This Week in 4n6](https://img.shields.io/badge/Featured_in-This_Week_in_4n6_(Week_48)-0f766e)](https://thisweekin4n6.com/2026/11/29/week-48-2026/)
+[![Forensic Focus Directory](https://img.shields.io/badge/Forensic_Focus-DFIR_Tool_Directory-1d4ed8)](https://www.forensicfocus.com/dfir-tool-directory/)
 
 > **[English (`README.md`)](./README.md)** | **简体中文**
 
 **面向数字取证与应急响应（DFIR）人员的纯离线、只读、零第三方运行依赖（Python >= 3.10 纯标准库）终端缓存与二进制容器初筛工具包（`<= v0.4.x` 各版本均为独立自研开源工程基线）：**
 - **工程与分发：** PyPI [`starshield-forensics 0.4.1`](https://pypi.org/project/starshield-forensics/)（GitHub Actions 源码可重现构建 + 离线 `Ed25519` 双重校验 + PyPI PEP 740 发布证明）· Homebrew `brew install Ziqi/tap/starshield-forensics`（独立 `libexec` 公式）· 可重现 `starshield.pyz` / `wheel` / `sdist`（SLSA Build Level 3 [`/attestations`](https://github.com/Ziqi/starshield-forensics/attestations)）· Zenodo Concept DOI [`10.5281/zenodo.24145804`](https://doi.org/10.5281/zenodo.24145804)（当前解析至已归档的 `v0.3.7`）
+- **行业周报与权威目录收录：** 获全球数字取证周报 [**《This Week in 4n6》（`Week 48 – 2026` 文章栏 + 软件发布栏双栏实名收录）**](https://thisweekin4n6.com/2026/11/29/week-48-2026/) · 入选英国 [**《Forensic Focus》官方工具目录**](https://www.forensicfocus.com/dfir-tool-directory/) · Google 官方库上游 `CRC32C` 漏洞验证报告 [`google/dfindexeddb#92`](https://github.com/google/dfindexeddb/issues/92) · [`FLOSS/fund`](https://dir.floss.fund/) 认证入池
 - **在线文档门户：** [`https://ziqi.github.io/starshield/`](https://ziqi.github.io/starshield/)
 
 ---
