@@ -23,10 +23,10 @@ if str(REPO_ROOT) not in sys.path:
 
 from starshield import __version__ as STARSHIELD_VERSION  # noqa: E402
 
-RELEASE_VERSION = "0.4.1"
-CREATED_UTC = "2026-11-26T00:00:00Z"
+RELEASE_VERSION = "0.5.0"
+CREATED_UTC = "2026-12-14T00:00:00Z"
 
-PINNED_PYZ_SHA256 = "657a8407fab85c7939f6cc9e399b68a09c9d9f9b978b260808261ea370718830"
+PINNED_PYZ_SHA256 = "f7e839311c2f7ffaba24752440e55f39a1730f7ff02082484fd1cdf34e273897"
 
 
 def _sha256_file(path: Path) -> str:
@@ -108,9 +108,9 @@ def build_spdx_document(
                 "copyrightText": copyright_text,
                 "primaryPackagePurpose": "APPLICATION",
                 "summary": (
-                    "Offline Chromium/Electron LevelDB .log & Snappy .ldb/MANIFEST carver, "
-                    "PNG/JPEG/PDF container structure inspector, identifier checksum verifier, "
-                    "and structural MCP server."
+                    "Offline-by-default Chromium/Electron LevelDB .log & Snappy .ldb/MANIFEST carver, "
+                    "PNG/JPEG/PDF/WebP/MP4 container structure inspector, RFC 3161/Ed25519 evidence sealer, "
+                    "CASE/Timesketch exporter, identifier checksum verifier, and 10-tool offline MCP server."
                 ),
                 "checksums": [
                     {

@@ -1,7 +1,7 @@
 header:
   schema-version: '2.0.0'
-  last-updated: '2026-11-25'
-  last-reviewed: '2026-11-25'
+  last-updated: '2026-12-14'
+  last-reviewed: '2026-12-14'
   url: https://github.com/Ziqi/starshield-forensics/blob/main/SECURITY-INSIGHTS.yml
   comment: >
     Machine-readable OpenSSF Security Insights (v2.0.0) and OSPS baseline
@@ -23,7 +23,8 @@ project:
       url: https://github.com/Ziqi/starshield-forensics
       comment: >
         Core deterministic Chromium IndexedDB/LevelDB .log & Snappy .ldb/MANIFEST
-        carver, PNG/JPEG/PDF container inspector, ISO-13616/Luhn checksum validator,
+        carver, PNG/JPEG/PDF/WebP/MP4 container inspector, offline RFC 3161 & Ed25519
+        evidence chain sealer, CASE/Timesketch exporter, ISO-13616/Luhn checksum validator,
         and StarShield-Bench-24 suite.
     - name: starshield
       url: https://github.com/Ziqi/starshield
@@ -55,7 +56,7 @@ project:
     detailed-guide: https://ziqi.github.io/starshield/
     code-of-conduct: https://github.com/Ziqi/starshield-forensics/blob/main/CODE_OF_CONDUCT.md
     release-process: https://github.com/Ziqi/starshield-forensics/blob/main/SECURITY_ASSURANCE_CASE.md
-    signature-verification: https://github.com/Ziqi/starshield-forensics#cryptographic-release-verification--bit-for-bit-reproducibility-v040
+    signature-verification: https://github.com/Ziqi/starshield-forensics#cryptographic-release-verification--bit-for-bit-reproducibility-v050
 
 repository:
   url: https://github.com/Ziqi/starshield-forensics
@@ -86,11 +87,11 @@ repository:
       url: https://github.com/Ziqi/starshield-forensics/blob/main/LICENSE
       expression: MIT
     distribution-points:
-      - uri: https://github.com/Ziqi/starshield-forensics/releases/tag/v0.4.1
+      - uri: https://github.com/Ziqi/starshield-forensics/releases/tag/v0.5.0
         comment: >
-          Official GitHub Release v0.4.1 with runner-built reproducible starshield.pyz, wheel, sdist,
+          Official GitHub Release v0.5.0 with runner-built reproducible starshield.pyz, wheel, sdist,
           and SPDX 2.3 SBOM (SLSA Build Level 3 + dual-verified maintainer Ed25519 SHA256SUMS.sig).
-      - uri: pkg:pypi/starshield-forensics@0.4.1
+      - uri: pkg:pypi/starshield-forensics@0.5.0
         comment: Python package identifier published via PyPI Trusted Publisher PEP 740 (stdlib-only runtime).
       - uri: https://doi.org/10.5281/zenodo.24145804
         comment: "CERN Zenodo Concept DOI (currently resolves to archived v0.3.7 record DOI 10.5281/zenodo.24156262)."
@@ -101,23 +102,23 @@ repository:
         comment: Sigstore Fulcio X.509 and Rekor transparency log attestations verifiable via gh attestation verify.
       - name: SLSA Build Level 3 Isolated Provenance (pyz, wheel, sdist & SBOM)
         predicate-uri: https://slsa.dev/provenance/v0.2
-        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.4.1/multiple.intoto.jsonl
+        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.5.0/multiple.intoto.jsonl
         comment: Isolated SLSA v0.2 Level 3 provenance for runner-built starshield.pyz, wheel, sdist, and SBOM via slsa-framework/slsa-github-generator, dual-verified against offline Ed25519 SHA256SUMS.sig.
       - name: Release SPDX 2.3 SBOM
         predicate-uri: https://spdx.dev/Document/v2.3
-        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.4.1/starshield-forensics-0.4.1.spdx.json
+        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.5.0/starshield-forensics-0.5.0.spdx.json
         comment: Deterministic ISO/IEC 5962:2021 SPDX 2.3 JSON Software Bill of Materials.
   security:
     assessments:
       self:
         name: NIST IR 7608 Structured Security Assurance Case
         evidence: https://github.com/Ziqi/starshield-forensics/blob/main/SECURITY_ASSURANCE_CASE.md
-        date: '2026-11-12'
+        date: '2026-12-14'
         comment: Claims-Arguments-Evidence assurance case covering threat model, parser bounds, and reproducibility.
       third-party:
         - name: Linux Foundation OpenSSF Best Practices Silver (#16602, 226%)
           evidence: https://www.bestpractices.dev/projects/16602
-          date: '2026-11-12'
+          date: '2026-12-14'
           comment: Certified OpenSSF Best Practices Silver badge with 226% tiered completion.
         - name: OpenSSF Security Scorecard
           evidence: https://securityscorecards.dev/viewer/?uri=github.com/Ziqi/starshield-forensics

@@ -13,11 +13,15 @@ Supports both:
 Targets:
   - `starshield.leveldb_log.parse_leveldb_wal`: 32 KiB block framing, masked CRC32C,
     cross-block WriteBatch reassembly, and UTF-8 / UTF-16LE JSON carving.
+  - `starshield.leveldb_sstable`: Snappy decompression, `.ldb` SSTable blocks, and `MANIFEST-*` logs.
   - `starshield.image_containers.inspect_image_container`: RFC 2083 PNG chunk CRC32,
     bounded zlib `iCCP` decompression, and ISO 10918-1 JPEG `APP2` / `8BIM` scanning.
+  - `starshield.media_containers.inspect_media_container` + `apply_media_redaction`: RFC 9649
+    RIFF/WebP and ISO BMFF MP4/MOV box parsing with non-mutating redaction.
   - `starshield.pdf_containers.inspect_pdf_container` + `apply_pdf_redaction`: ISO 32000-1
     multi-revision `%%EOF` / `xref` / `startxref` inspection, O(N) nested-parenthesis string
     decoding, XMP scanning, bounded `FlateDecode` decompression, and non-mutating redaction.
+  - `starshield.evidence_seal.parse_rfc3161_timestamp_response`: strict ASN.1/DER RFC 3161 parsing.
   - `starshield.ioc_validators`: ISO/IEC 7812 Luhn, ISO 13616 IBAN Mod-97, BIC, US ABA 3-7-1,
     ISO 11649 RF Mod-97, ISO 17442 LEI, TRON TRC-20 Base58Check, and Ethereum EIP-55 Keccak-256.
 """
@@ -43,10 +47,20 @@ from starshield.cli import (  # noqa: E402
     build_synthetic_leveldb_sstable_bytes,
     build_synthetic_leveldb_wal_bytes,
 )
+from starshield.evidence_seal import (  # noqa: E402
+    build_synthetic_rfc3161_response,
+    parse_rfc3161_timestamp_response,
+)
 from starshield.image_containers import (  # noqa: E402
     build_valid_jpeg_with_icc_and_8bim,
     build_valid_png_with_iccp,
     inspect_image_container,
+)
+from starshield.media_containers import (  # noqa: E402
+    apply_media_redaction,
+    build_valid_mp4_with_mvhd_and_xmp,
+    build_valid_webp_with_xmp_and_iccp,
+    inspect_media_container,
 )
 from starshield.ioc_validators import (  # noqa: E402
     aba_routing_valid,
@@ -146,6 +160,31 @@ def fuzz_one_bytes(data: bytes) -> None:
             val = xmp.get(id_k)
             if val is not None and not str(val).startswith("[REDACTED_HMAC:"):
                 raise AssertionError(f"apply_pdf_redaction leaked XMP {id_k}")
+
+    media_res = inspect_media_container(data, label="fuzz_media")
+    if not isinstance(media_res.get("valid_container"), bool):
+        raise AssertionError("Media container inspector failed to emit boolean valid_container")
+    media_snapshot = copy.deepcopy(media_res)
+    red_media = apply_media_redaction(media_res, redact=True)
+    if media_res != media_snapshot:
+        raise AssertionError("apply_media_redaction mutated input media_report in-place")
+    if (
+        red_media.get("artifact") != "[REDACTED_MEDIA_LABEL]"
+        or red_media.get("sha256") != "[OMITTED_IN_MASKED_MODE]"
+        or red_media.get("size_bytes") is not None
+    ):
+        raise AssertionError("apply_media_redaction failed to redact artifact, sha256, or size_bytes")
+    for tag_v in red_media.get("encoder_tags", []) + red_media.get("software_tool_cues", []):
+        if not str(tag_v).startswith("[REDACTED_HMAC:"):
+            raise AssertionError("apply_media_redaction leaked unmasked encoder_tag or software_tool_cue")
+    for prof in red_media.get("icc_profiles", []):
+        if isinstance(prof, dict) and prof.get("description_hint") is not None:
+            if not str(prof["description_hint"]).startswith("[REDACTED_HMAC:"):
+                raise AssertionError("apply_media_redaction leaked unmasked WebP ICC description_hint")
+
+    tsr_res = parse_rfc3161_timestamp_response(data)
+    if not isinstance(tsr_res.get("valid_der"), bool) or not isinstance(tsr_res.get("imprint_binding_verified"), bool):
+        raise AssertionError("RFC 3161 parser failed to emit boolean verification flags")
 
     text = data.decode("utf-8", errors="replace")
     iocs = extract_validated_iocs(text, redact=False)
@@ -299,6 +338,9 @@ def run_stdlib_campaign(iterations: int, seed: int) -> int:
         build_synthetic_leveldb_sstable_bytes(),
         build_valid_png_with_iccp(profile_desc="Display P3", platform="APPL"),
         build_valid_jpeg_with_icc_and_8bim(profile_desc="sRGB IEC61966-2.1", platform="MSFT"),
+        build_valid_webp_with_xmp_and_iccp(tool_name="Adobe Photoshop 25.0", icc_desc="Display P3"),
+        build_valid_mp4_with_mvhd_and_xmp(encoder_tool="Lavf60.16.100"),
+        build_synthetic_rfc3161_response("a" * 64, nonce=123456789),
         build_synthetic_incremental_pdf(),
         rich_pdf_seed,
         hex_escaped_pdf_seed,
@@ -343,6 +385,13 @@ def run_stdlib_campaign(iterations: int, seed: int) -> int:
         b"%PDF-1.4\n<< /Filter /FlateDecode >>\nstream\n" + partial_corrupt_flate + b"\nendstream\n%%EOF\n",
         b"%PDF-1.4\nstartxref\n" + (b"9" * 5000) + b"\n%%EOF\n",
         b"AA00" + (b"A" * 36) + b" ",
+        b"RIFF\x10\x00\x00\x00WEBP",
+        b"RIFF\x04\x00\x00\x00WEBPVP8X\xff\xff\xff\xff",
+        b"\x00\x00\x00\x08ftyp" + (b"\x00\x00\x00\x08moov" * 64),
+        b"\x00\x00\x00\x01ftyp\x00\x00\x00\x00\x00\x00\x00\x00",
+        b"\x30\x80\x02\x01\x00\x00\x00",  # Indefinite BER length
+        b"\x30\x81\x01\x00",  # Non-canonical long-form length < 128
+        (b"\x30\x02" * 64) + b"\x05\x00",  # Deeply nested ASN.1 bomb
         b"%PDF-1.4\n" + (b'<?xpacket begin=""?><xmp:CreatorTool>B</xmp:CreatorTool><?xpacket end="w"?>' * 300) + b"\n%%EOF\n",
     ]
     for sample in seeds + edge_cases:

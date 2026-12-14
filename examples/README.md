@@ -1,6 +1,6 @@
-# Clean-Room Corrupted LevelDB Store Challenge (`v0.4.1`)
+# Clean-Room Corrupted LevelDB Store Challenge (`v0.5.0`)
 
-This directory contains a deterministic, **100% synthetic** Chromium/Electron LevelDB store (`< 16 KB` total, zero real incident data) designed for reproducible 10-second verification of `starshield-forensics v0.4.1`:
+This directory contains a deterministic, **100% synthetic** Chromium/Electron LevelDB store (`< 16 KB` total, zero real incident data) designed for reproducible 10-second verification of `starshield-forensics v0.5.0`:
 
 ## Artifact Layout (`examples/corrupted_leveldb_challenge/`)
 

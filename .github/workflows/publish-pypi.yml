@@ -8,7 +8,7 @@ on:
       release_tag:
         description: "Signed GitHub Release tag to build from source, verify, and publish to PyPI"
         required: false
-        default: "v0.4.1"
+        default: "v0.5.0"
         type: string
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || inputs.release_tag || 'v0.4.1' }}
+          ref: ${{ github.event.release.tag_name || inputs.release_tag || 'v0.5.0' }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -36,7 +36,7 @@ jobs:
       - name: Verify latest CI status on main, build reproducible distributions, verify pinned Ed25519 signature & test sdist
         id: gate
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name || 'v0.4.1' }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name || 'v0.5.0' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -74,8 +74,8 @@ jobs:
 
           mkdir -p /tmp/runner-build /tmp/release-verify /tmp/sdist-gate
           python scripts/build_reproducible.py --all-dists --dist-dir /tmp/runner-build --verify
-          if [[ "${RELEASE_TAG}" == "v0.4.1" ]]; then
-            echo "657a8407fab85c7939f6cc9e399b68a09c9d9f9b978b260808261ea370718830  /tmp/runner-build/starshield.pyz" | sha256sum -c -
+          if [[ "${RELEASE_TAG}" == "v0.5.0" ]]; then
+            echo "f7e839311c2f7ffaba24752440e55f39a1730f7ff02082484fd1cdf34e273897  /tmp/runner-build/starshield.pyz" | sha256sum -c -
           else
             echo "Refusing unpinned release tag ${RELEASE_TAG}: update pinned starshield.pyz SHA-256 before publishing" >&2
             exit 1

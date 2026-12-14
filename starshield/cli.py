@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import base64
 import hashlib
 import hmac
 import html
@@ -38,10 +39,27 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from starshield import __version__
+from starshield.evidence_seal import (
+    MAX_SEAL_TOTAL_MB,
+    apply_seal_redaction,
+    build_rfc3161_request,
+    build_synthetic_rfc3161_response,
+    canonical_envelope_core_bytes,
+    parse_rfc3161_timestamp_response,
+    seal_evidence_path,
+    verify_evidence_seal,
+)
+from starshield.exporters import export_case_uco_jsonld, export_timesketch_jsonl
 from starshield.image_containers import (
     build_valid_jpeg_with_icc_and_8bim,
     build_valid_png_with_iccp,
     inspect_image_container,
+)
+from starshield.media_containers import (
+    apply_media_redaction,
+    build_valid_mp4_with_mvhd_and_xmp,
+    build_valid_webp_with_xmp_and_iccp,
+    inspect_media_container,
 )
 from starshield.ioc_validators import (
     DEFAULT_EPHEMERAL_SALT,
@@ -718,9 +736,50 @@ def build_demo_report(redact: bool = True, salt: bytes | None = None) -> Dict[st
         software_text="Software\x00QuickShot Raster Editor 4.2",
     )
     valid_jpeg = build_valid_jpeg_with_icc_and_8bim("Display P3", "APPL", split_icc_chunks=2)
+    valid_webp = build_valid_webp_with_xmp_and_iccp("Adobe Photoshop 25.0", "Display P3")
+    valid_mp4 = build_valid_mp4_with_mvhd_and_xmp("Lavf60.16.100")
+
+    demo_sha = sha256_bytes(sample_json_bytes)
+    demo_items = [
+        {
+            "rel_path": "synthetic_case_benchmark.json",
+            "size_bytes": len(sample_json_bytes),
+            "sha256": demo_sha,
+            "pre_read_sha256": demo_sha,
+            "post_read_sha256": demo_sha,
+            "read_only_invariant": True,
+            "mtime_utc": "2026-01-15T11:59:00Z",
+            "pre_read_mtime_utc": "2026-01-15T11:59:00Z",
+        }
+    ]
+    demo_env_sha = sha256_bytes(canonical_envelope_core_bytes(demo_items))
+    demo_tsq, demo_nonce = build_rfc3161_request(demo_env_sha, nonce=0x5354415253484945)
+    demo_tsr = build_synthetic_rfc3161_response(demo_env_sha, nonce=demo_nonce)
+    demo_tsr_ver = parse_rfc3161_timestamp_response(demo_tsr, expected_sha256=demo_env_sha, expected_nonce=demo_nonce)
+    demo_seal = {
+        "schema_version": "starshield-evidence-seal/v1",
+        "tool_version": f"starshield-forensics/{__version__}",
+        "sealed_started_utc": "2026-01-15T12:00:00Z",
+        "sealed_completed_utc": "2026-01-15T12:00:00Z",
+        "file_count": 1,
+        "total_bytes": len(sample_json_bytes),
+        "read_only_invariance_verified": True,
+        "envelope_sha256": demo_env_sha,
+        "items": demo_items,
+        "rfc3161": {
+            "mode": "synthetic_offline_demo",
+            "nonce": str(demo_nonce),
+            "tsq_sha256": sha256_bytes(demo_tsq),
+            "tsr_sha256": sha256_bytes(demo_tsr),
+            "tsr_base64": base64.b64encode(demo_tsr).decode("ascii"),
+            "verification": demo_tsr_ver,
+        },
+    }
+    demo_case_ld = export_case_uco_jsonld(demo_seal, redact=redact)
+    demo_ts_jsonl = export_timesketch_jsonl(demo_seal, redact=redact)
 
     return {
-        "toolkit": f"starshield-forensics v{__version__} (Deterministic Chromium Cache & Container Provenance Toolkit)",
+        "toolkit": f"starshield-forensics v{__version__} (Deterministic Chromium Cache, Evidence Seal & Container Provenance Toolkit)",
         "author": "Ziqi Xiao (@Ziqi)",
         "dataset_notice": "100% CLEAN-ROOM SPECIFICATION TEST VECTORS (2025 UK SUPPLIER INVOICE SCENARIO — TLP:CLEAR)",
         "acquisition_manifest": build_acquisition_manifest(
@@ -742,7 +801,24 @@ def build_demo_report(redact: bool = True, salt: bytes | None = None) -> Dict[st
             redact=redact,
             salt=run_salt,
         ),
+        "engine_4c_structural_webp_and_mp4_metadata": {
+            "webp": apply_media_redaction(
+                inspect_media_container(valid_webp, "spec_valid_vp8x_xmp_sample.webp"),
+                redact=redact,
+                salt=run_salt,
+            ),
+            "mp4": apply_media_redaction(
+                inspect_media_container(valid_mp4, "spec_valid_mvhd_xmp_sample.mp4"),
+                redact=redact,
+                salt=run_salt,
+            ),
+        },
         "engine_5_descriptive_linguistics": summarize_corpus_linguistics(payload),
+        "engine_6_evidence_seal_and_rfc3161": apply_seal_redaction(demo_seal, redact=redact, salt=run_salt),
+        "engine_7_standard_exports_summary": {
+            "case_uco_graph_nodes": len(demo_case_ld.get("@graph", [])),
+            "timesketch_jsonl_events": len([ln for ln in demo_ts_jsonl.splitlines() if ln.strip()]),
+        },
     }
 
 
@@ -851,6 +927,121 @@ def _guard_vault_not_same_file(vault_file: Path | None, input_file: Path | None)
                     raise SafeDiagnosticError(
                         "Refusing to create or write token vault inside the target evidence directory"
                     )
+
+
+def _guard_output_path_precheck(
+    output_path: Path,
+    *,
+    protected_paths: List[Path | None],
+    allow_overwrite: bool = False,
+) -> None:
+    """Validate `--output` path safety before performing expensive reads, signing, or TSA requests."""
+    if not output_path.name or output_path.name in (".", ".."):
+        raise SafeDiagnosticError("Invalid --output filename")
+    for p in protected_paths:
+        _guard_vault_not_same_file(output_path, p)
+    try:
+        st_o = os.lstat(output_path)
+    except FileNotFoundError:
+        st_o = None
+    except OSError as exc:
+        raise SafeDiagnosticError("Unable to inspect --output target path") from exc
+    if st_o is not None:
+        if stat.S_ISLNK(st_o.st_mode):
+            raise SafeDiagnosticError("Refusing to write --output through a symbolic link")
+        if not stat.S_ISREG(st_o.st_mode):
+            raise SafeDiagnosticError("Refusing to overwrite non-regular --output object")
+        if st_o.st_nlink > 1:
+            raise SafeDiagnosticError("Refusing to overwrite multi-hardlink --output target")
+        if not allow_overwrite:
+            raise SafeDiagnosticError("Refusing to overwrite existing --output file without --allow-overwrite")
+
+
+def _write_safe_output_atomic(
+    output_path: Path,
+    text_payload: str,
+    *,
+    input_path: Path | None = None,
+    extra_protected_paths: List[Path | None] | None = None,
+    allow_overwrite: bool = False,
+) -> None:
+    """Atomically write UTF-8 0600 output via a pinned dir_fd, preventing short writes and TOCTOU clobber."""
+    protected: List[Path | None] = [input_path]
+    if extra_protected_paths:
+        protected.extend(extra_protected_paths)
+    _guard_output_path_precheck(output_path, protected_paths=protected, allow_overwrite=allow_overwrite)
+
+    parent = output_path.parent
+    target_name = output_path.name
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    try:
+        dir_fd = os.open(str(parent), dir_flags)
+    except OSError as exc:
+        raise SafeDiagnosticError("Output parent directory must be an existing directory") from exc
+
+    tmp_name = f".{target_name}.{secrets.token_hex(6)}.tmp"
+    encoded = text_payload.encode("utf-8")
+    tmp_created = False
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(tmp_name, flags, 0o600, dir_fd=dir_fd)
+        tmp_created = True
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                written = fh.write(encoded)
+                if written != len(encoded):
+                    raise SafeDiagnosticError("Incomplete write while creating --output file")
+                fh.flush()
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fh.fileno(), 0o600)
+                os.fsync(fh.fileno())
+        except BaseException:
+            if tmp_created:
+                try:
+                    os.unlink(tmp_name, dir_fd=dir_fd)
+                except OSError:
+                    pass
+                tmp_created = False
+            raise
+
+        if not allow_overwrite:
+            try:
+                os.link(tmp_name, target_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            except FileExistsError as exc:
+                raise SafeDiagnosticError(
+                    "Refusing to overwrite existing --output file without --allow-overwrite"
+                ) from exc
+            finally:
+                if tmp_created:
+                    try:
+                        os.unlink(tmp_name, dir_fd=dir_fd)
+                    except OSError:
+                        pass
+                    tmp_created = False
+        else:
+            try:
+                st_dst = os.lstat(target_name, dir_fd=dir_fd)
+            except FileNotFoundError:
+                st_dst = None
+            if st_dst is not None:
+                if stat.S_ISLNK(st_dst.st_mode) or not stat.S_ISREG(st_dst.st_mode) or st_dst.st_nlink > 1:
+                    raise SafeDiagnosticError("Refusing to replace symlink, hardlink, or non-regular --output target")
+            os.replace(tmp_name, target_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+            tmp_created = False
+
+        try:
+            os.fsync(dir_fd)
+        except OSError:
+            pass
+    except BaseException:
+        if tmp_created:
+            try:
+                os.unlink(tmp_name, dir_fd=dir_fd)
+            except OSError:
+                pass
+        raise
+    finally:
+        os.close(dir_fd)
 
 
 def run_demo(redact: bool = True, salt: bytes | None = None) -> int:
@@ -985,6 +1176,70 @@ def main(argv: List[str] | None = None) -> int:
         help="Inspect PDF container structure, incremental save revisions (%%EOF/xref), XMP metadata & action cues",
     )
     p_pdf.add_argument("pdf_file", type=Path, help="Path to local PDF document")
+
+    p_media = sub.add_parser(
+        "inspect-media",
+        allow_abbrev=False,
+        help="Inspect RIFF/WebP (RFC 9649) and ISO BMFF MP4/MOV container metadata, mvhd timestamps & XMP cues",
+    )
+    p_media.add_argument("media_file", type=Path, help="Path to local WebP, MP4, or MOV media file")
+
+    p_seal = sub.add_parser(
+        "seal",
+        allow_abbrev=False,
+        help="Create a tamper-evident dual pre/post-read SHA-256 evidence envelope with offline/blind RFC 3161 & optional Ed25519",
+    )
+    p_seal.add_argument("target_path", type=Path, help="Read-only evidence file or directory to seal")
+    p_seal.add_argument("--output", type=Path, default=None, help="Optional output path to persist starshield-evidence-seal/v1 JSON")
+    p_seal.add_argument("--allow-overwrite", action="store_true", help="Allow replacing an existing --output file")
+    p_seal.add_argument(
+        "--tsa-url",
+        type=str,
+        default=None,
+        help="Optional explicit HTTPS RFC 3161 TSA URL or preset (digicert, freetsa); sends ONLY 32-byte blind SHA-256 hash",
+    )
+    p_seal.add_argument(
+        "--ed25519-key",
+        type=Path,
+        default=None,
+        help="Optional local OpenSSH Ed25519 private key file for ssh-keygen -Y sign SSHSIG attestation",
+    )
+    p_seal.add_argument(
+        "--no-offline-tsq",
+        action="store_true",
+        help="Omit offline RFC 3161 TimeStampReq base64 when --tsa-url is not provided",
+    )
+
+    p_vseal = sub.add_parser(
+        "verify-seal",
+        allow_abbrev=False,
+        help="Verify a starshield-evidence-seal/v1 JSON envelope against live files, RFC 3161 .tsr, and optional OpenSSL/Ed25519",
+    )
+    p_vseal.add_argument("seal_file", type=Path, help="Path to starshield-evidence-seal/v1 JSON file")
+    p_vseal.add_argument("--target", type=Path, default=None, help="Optional live evidence file or directory to re-hash against seal")
+    p_vseal.add_argument("--tsr-file", type=Path, default=None, help="Optional external DER RFC 3161 .tsr response file")
+    p_vseal.add_argument("--tsa-ca-file", type=Path, default=None, help="Optional trusted CA PEM bundle for Layer-2 OpenSSL CMS verification")
+    p_vseal.add_argument("--tsa-untrusted-chain", type=Path, default=None, help="Optional intermediate TSA chain PEM for OpenSSL verification")
+    p_vseal.add_argument("--allowed-signers", type=Path, default=None, help="Optional OpenSSH allowed_signers file for Ed25519 SSHSIG verification")
+    p_vseal.add_argument("--signer-identity", type=str, default=None, help="Expected principal identity in --allowed-signers")
+
+    p_case = sub.add_parser(
+        "export-case",
+        allow_abbrev=False,
+        help="Export a StarShield JSON seal or triage report to CASE / UCO 1.3.0 JSON-LD",
+    )
+    p_case.add_argument("report_json", type=Path, help="Path to StarShield JSON seal or inspection output")
+    p_case.add_argument("--output", type=Path, default=None, help="Optional output path for JSON-LD graph")
+    p_case.add_argument("--allow-overwrite", action="store_true", help="Allow replacing an existing --output file")
+
+    p_ts = sub.add_parser(
+        "export-timesketch",
+        allow_abbrev=False,
+        help="Export a StarShield JSON seal, media, or LevelDB report to Google Timesketch JSONL",
+    )
+    p_ts.add_argument("report_json", type=Path, help="Path to StarShield JSON seal, media, or LevelDB output")
+    p_ts.add_argument("--output", type=Path, default=None, help="Optional output path for Timesketch JSONL")
+    p_ts.add_argument("--allow-overwrite", action="store_true", help="Allow replacing an existing --output file")
 
     p_dur = sub.add_parser(
         "summarize-linguistics",
@@ -1186,6 +1441,108 @@ def main(argv: List[str] | None = None) -> int:
                 ),
             }
             print(dumps_strict_json(out, indent=2))
+            return 0
+
+        if args.command == "inspect-media":
+            _guard_vault_not_same_file(args.vault_file, args.media_file)
+            raw = read_bounded_bytes(args.media_file, args.max_mb, redact=redact)
+            label = "[REDACTED_MEDIA_LABEL]" if redact else args.media_file.name
+            out = {
+                "acquisition_manifest": build_acquisition_manifest(raw, args.media_file.name, redact=redact),
+                "media_container_analysis": apply_media_redaction(
+                    inspect_media_container(raw, label),
+                    redact=redact,
+                    salt=run_salt,
+                ),
+            }
+            print(dumps_strict_json(out, indent=2))
+            return 0
+
+        if args.command == "seal":
+            if args.output is not None:
+                _guard_output_path_precheck(
+                    args.output,
+                    protected_paths=[args.target_path, args.ed25519_key, args.hmac_key_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            raw_seal = seal_evidence_path(
+                args.target_path,
+                max_mb=args.max_mb,
+                max_total_mb=max(MAX_SEAL_TOTAL_MB, args.max_mb),
+                tsa_url=args.tsa_url,
+                ed25519_key_file=args.ed25519_key,
+                include_offline_tsq=not args.no_offline_tsq,
+            )
+            if args.output is not None and raw_seal.get("read_only_invariance_verified"):
+                _write_safe_output_atomic(
+                    args.output,
+                    dumps_strict_json(raw_seal, indent=2) + "\n",
+                    input_path=args.target_path,
+                    extra_protected_paths=[args.ed25519_key, args.hmac_key_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            display_seal = apply_seal_redaction(raw_seal, redact=redact, salt=run_salt)
+            print(dumps_strict_json(display_seal, indent=2))
+            return 0 if raw_seal.get("read_only_invariance_verified") else 1
+
+        if args.command == "verify-seal":
+            raw_env = read_bounded_bytes(args.seal_file, args.max_mb, redact=redact)
+            env_obj = sanitize_json_value(json.loads(raw_env.decode("utf-8"), parse_int=_parse_bounded_json_int))
+            tsr_raw = read_bounded_bytes(args.tsr_file, max_mb=1, redact=redact) if args.tsr_file is not None else None
+            ver = verify_evidence_seal(
+                env_obj,
+                target_path=args.target,
+                tsr_bytes=tsr_raw,
+                tsa_ca_file=args.tsa_ca_file,
+                tsa_untrusted_chain_file=args.tsa_untrusted_chain,
+                allowed_signers_file=args.allowed_signers,
+                signer_identity=args.signer_identity,
+                max_mb=args.max_mb,
+            )
+            print(dumps_strict_json(apply_seal_redaction(ver, redact=redact, salt=run_salt), indent=2))
+            return 0 if ver.get("verified") else 1
+
+        if args.command == "export-case":
+            if args.output is not None:
+                _guard_output_path_precheck(
+                    args.output,
+                    protected_paths=[args.report_json, args.hmac_key_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            raw_rep = read_bounded_bytes(args.report_json, args.max_mb, redact=redact)
+            rep_obj = sanitize_json_value(json.loads(raw_rep.decode("utf-8"), parse_int=_parse_bounded_json_int))
+            case_doc = export_case_uco_jsonld(rep_obj, redact=redact)
+            serialized = dumps_strict_json(case_doc, indent=2) + "\n"
+            if args.output is not None:
+                _write_safe_output_atomic(
+                    args.output,
+                    serialized,
+                    input_path=args.report_json,
+                    extra_protected_paths=[args.hmac_key_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            sys.stdout.write(serialized)
+            return 0
+
+        if args.command == "export-timesketch":
+            if args.output is not None:
+                _guard_output_path_precheck(
+                    args.output,
+                    protected_paths=[args.report_json, args.hmac_key_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            raw_rep = read_bounded_bytes(args.report_json, args.max_mb, redact=redact)
+            rep_obj = sanitize_json_value(json.loads(raw_rep.decode("utf-8"), parse_int=_parse_bounded_json_int))
+            jsonl_text = export_timesketch_jsonl(rep_obj, redact=redact)
+            if args.output is not None:
+                _write_safe_output_atomic(
+                    args.output,
+                    jsonl_text,
+                    input_path=args.report_json,
+                    extra_protected_paths=[args.hmac_key_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            sys.stdout.write(jsonl_text)
             return 0
 
         if args.command == "summarize-linguistics":

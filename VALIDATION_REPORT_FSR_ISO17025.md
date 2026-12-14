@@ -3,34 +3,35 @@ SPDX-FileCopyrightText: 2026 Ziqi Xiao (@Ziqi)
 SPDX-License-Identifier: MIT
 -->
 
-# Cross-Tool & Specification Reference Validation Summary (`starshield-forensics v0.4.1`)
+# Cross-Tool & Specification Reference Validation Summary (`starshield-forensics v0.5.0`)
 
 > [!IMPORTANT]
 > **Scope & Non-Accreditation Notice**: Open-source technical cross-validation summary documenting reproducible execution of `scripts/verify_cross_tool_forensics.py` (`611` vectors: `13` external differential vectors against Google `dfindexeddb` and `Pillow` when installed in an isolated QA virtual environment via `--require-external`, plus `598` specification and check-digit vectors). **This document is an engineering verification record, NOT a claim of laboratory accreditation, regulatory compliance, or certification.** Note: Historical URL path `VALIDATION_REPORT_FSR_ISO17025.md` is retained solely to prevent broken external links from prior archival records; this file is excluded from the PyPI `sdist` (`MANIFEST.in`).
 
 ---
 
-## 1. Technical Scope (`v0.4.1`)
+## 1. Technical Scope (`v0.5.0`)
 
-`starshield-forensics` (`v0.4.1`) is a deterministic, zero-dependency, offline Python standard-library command-line toolkit for read-only pre-screening of:
+`starshield-forensics` (`v0.5.0`) is a deterministic, zero-dependency, offline-by-default Python standard-library command-line toolkit for read-only pre-screening, evidence sealing, and container inspection:
 1. **Chromium & Electron LevelDB Write-Ahead Logs (`.log`), Snappy SSTables (`.ldb`), and `MANIFEST-*` Logs**: Frame-level recovery of `WriteBatch` records across 32,768-byte physical blocks (`FULL`, `FIRST`, `MIDDLE`, `LAST`) and compacted `.ldb` SSTables (`0x00` raw & `0x01` Snappy blocks, 48-byte Footer `0xdb4775248b80fb57`, 5-byte Castagnoli CRC32C block quarantine, Restart-Point prefix keys, `InternalKey` `0x01` value vs `0x00` tombstone unpacking, and multi-record `MANIFEST-*` `VersionEdit` state replay).
-2. **PNG (`RFC 2083`), JPEG (`ISO/IEC 10918-1`) & PDF (`ISO 32000-1`) Binary Containers**: Chunk-level IEEE 802.3 CRC-32 validation, bounded `zlib` decompression (`<= 16 MiB` single-chunk / `<= 32 MiB` cumulative per-file budget) of `iCCP` profiles, multi-segment JPEG `APP2` (`ICC_PROFILE`) reassembly, `ISO 15076-1` (`acsp`) 128-byte header parsing, `APP13` (`Photoshop 3.0\x008BIM`) resource block observation, and unified lexical PDF trailer `%%EOF` / `startxref` / `xref` counting (skipping stream spans, strings, hex strings, comments, and `obj..endobj`/`<<..>>`/`[..]` nesting) without substring false positives.
-3. **Identifier Check-Digit & Registry Syntax**: `ISO/IEC 7812` Luhn card check-digit verification, `ISO 13616` IBAN length and `ISO/IEC 7064` Mod 97-10 check-digit verification across all 89 registered SWIFT jurisdictions, and `ISO 9362` SWIFT/BIC country-code (`250` codes) and context verification. Check-digit verification confirms mathematical syntax only—it does NOT indicate fraud or prove that a payment occurred.
+2. **PNG (`RFC 2083`), JPEG (`ISO/IEC 10918-1`), PDF (`ISO 32000-1`), WebP (`RFC 9649`) & MP4/MOV (`ISO/IEC 14496-12`) Binary Containers**: Chunk-level IEEE 802.3 CRC-32 validation, bounded `zlib` decompression (`<= 16 MiB` single-chunk / `<= 32 MiB` cumulative per-file budget) of `iCCP` profiles, multi-segment JPEG `APP2` (`ICC_PROFILE`) reassembly, `ISO 15076-1` (`acsp`) 128-byte header parsing, `APP13` (`Photoshop 3.0\x008BIM`) resource block observation, unified lexical PDF trailer `%%EOF` / `startxref` / `xref` counting, `VP8X`/`ICCP`/`EXIF`/`XMP ` WebP framing, and bounded ISO BMFF `ftyp`/`mvhd`/`tkhd`/`udta`/`meta`/`ilst`/`uuid` box inspection.
+3. **Offline Evidence Chain Sealing (`RFC 3161` / `Ed25519`) & `CASE`/`Timesketch` Exporters**: Dual pre/post-read `SHA-256` (`O_RDONLY | O_NONBLOCK | O_NOFOLLOW` + pinned `dir_fd`), pure-stdlib ASN.1/DER `RFC 3161` `.tsq`/`.tsr` framing & imprint/nonce verification (optional Layer-2 OpenSSL X.509 CMS chain verification via `--tsa-ca-file`), local OpenSSH `ssh-ed25519` (`SSHSIG`) sealing, and deterministic `CASE / UCO 1.3.0 JSON-LD` + `Google Timesketch JSONL` interchange exports.
+4. **Identifier Check-Digit & Registry Syntax**: `ISO/IEC 7812` Luhn card check-digit verification, `ISO 13616` IBAN length and `ISO/IEC 7064` Mod 97-10 check-digit verification across all 89 registered SWIFT jurisdictions, and `ISO 9362` SWIFT/BIC country-code (`250` codes) and context verification. Check-digit verification confirms mathematical syntax only—it does NOT indicate fraud or prove that a payment occurred.
 
 ### Explicit Non-Goals & Epistemic Boundaries
-- **Remaining Storage Format Non-Goals**: `v0.4.1` does not decompress Zstandard (`0x02`) SSTable blocks (counted honestly via `zstd_unsupported_blocks_count`), reconstruct externalized `.blob` files, deserialize binary-only Blink V8 `StructuredClone` AST primitives, or parse newly created Chrome 156+ SQLite IndexedDB stores.
+- **Remaining Storage Format Non-Goals**: `v0.5.0` does not decompress Zstandard (`0x02`) SSTable blocks (counted honestly via `zstd_unsupported_blocks_count`), reconstruct externalized `.blob` files, deserialize binary-only Blink V8 `StructuredClone` AST primitives, or parse newly created Chrome 156+ SQLite IndexedDB stores.
 - **Not an Image or PDF Forgery Detector**: Container `iCCP`, `APP13`/`8BIM`, and PDF `%%EOF`/`xref` observations are structural container checks accompanied by mandatory benign `alternative_explanations`.
 - **Standalone vs. External Dual-Tool Execution**: When `dfindexeddb` or `Pillow` is not installed, `scripts/verify_cross_tool_forensics.py` explicitly reports `STANDALONE SELF-CHECK ONLY` (`external_concordance_measured: false`) and never claims external concordance.
 
 ---
 
-## 2. Test Environment & Release Provenance (`v0.4.1`)
+## 2. Test Environment & Release Provenance (`v0.5.0`)
 
 | Parameter | Verified Value |
 | :--- | :--- |
-| **Subject Tool & Version** | `starshield-forensics v0.4.1` (`0` third-party runtime dependencies) |
+| **Subject Tool & Version** | `starshield-forensics v0.5.0` (`0` third-party runtime dependencies) |
 | **Validation Harness** | [`scripts/verify_cross_tool_forensics.py`](scripts/verify_cross_tool_forensics.py) (`starshield-cross-tool-validation/v1`) |
-| **Deterministic Zipapp (`starshield.pyz`)** | `657a8407fab85c7939f6cc9e399b68a09c9d9f9b978b260808261ea370718830` *(depends solely on `starshield/` runtime sources; pairwise rebuild equality verified via `scripts/build_reproducible.py --verify`, and exact golden digest enforced in CI & release attestation via `scripts/generate_spdx_sbom.py --verify --verify-pyz` and `.github/workflows/attestations.yml`)* |
+| **Deterministic Zipapp (`starshield.pyz`)** | `f7e839311c2f7ffaba24752440e55f39a1730f7ff02082484fd1cdf34e273897` *(depends solely on `starshield/` runtime sources; pairwise rebuild equality verified via `scripts/build_reproducible.py --verify`, and exact golden digest enforced in CI & release attestation via `scripts/generate_spdx_sbom.py --verify --verify-pyz` and `.github/workflows/attestations.yml`)* |
 | **Source Tarball (`sdist`), Wheel & SPDX 2.3 SBOM** | Cryptographically bound by the release-attached offline Ed25519-signed manifest `SHA256SUMS` + `SHA256SUMS.sig` (verified against [`KEYS.pub`](KEYS.pub)), GitHub Release Sigstore provenance (`multiple.intoto.jsonl`), and PyPI Trusted Publisher PEP 740 attestations *(archive digests are not duplicated inline in repository markdown to prevent post-build hash drift or self-referential tarball circularity)* |
 | **Zenodo Concept DOI** | [`10.5281/zenodo.24145804`](https://doi.org/10.5281/zenodo.24145804) *(currently resolves to archived `v0.3.7`: `10.5281/zenodo.24156262`)* |
 | **Reference Python Runtime** | CPython `3.12.13` (`Darwin-arm64` QA venv) + Ubuntu GitHub Actions CI matrix (`3.10`, `3.11`, `3.12`, `3.13`) |
@@ -42,7 +43,7 @@ SPDX-License-Identifier: MIT
 
 ## 3. Cross-Tool & Specification Matrix (`611` Total Vectors: `13` External Differential + `598` Specification)
 
-When executed with `--require-external` (`dfindexeddb==20260210` and `Pillow==13.0.0` installed in an isolated QA venv), `starshield-forensics v0.4.1` passes all **`611` deterministic vectors** (`6` LevelDB WAL vectors, `4` LevelDB SSTable/MANIFEST vectors, `6` PNG/JPEG container vectors, and `595` check-digit/registry vectors; `13` vectors compare directly against external `dfindexeddb` / `Pillow` parsers and `598` verify format specifications and check-digit math).
+When executed with `--require-external` (`dfindexeddb==20260210` and `Pillow==13.0.0` installed in an isolated QA venv), `starshield-forensics v0.5.0` passes all **`611` deterministic vectors** (`6` LevelDB WAL vectors, `4` LevelDB SSTable/MANIFEST vectors, `6` PNG/JPEG container vectors, and `595` check-digit/registry vectors; `13` vectors compare directly against external `dfindexeddb` / `Pillow` parsers and `598` verify format specifications and check-digit math).
 
 ### 3.1 Suite 1: Chromium LevelDB `.log` WAL Carving vs. Google `dfindexeddb` (`20260210`, `6` Vectors)
 

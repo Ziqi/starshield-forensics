@@ -41,7 +41,7 @@ Signed-off-by: Random J Developer <random@developer.example.org>
   - `bandit -q -r starshield scripts` (0 Low/Medium/High security findings required)
   - `python3 -W error -m unittest discover -s tests -v` (maximally strict warning enforcement)
   - `python3 -W error tests/fuzz_parsers.py --stdlib --iterations 3000` + `ClusterFuzzLite / Atheris` (`cflite.yml`)
-- **Zero Runtime Dependencies:** Runtime modules under `starshield/` MUST import exclusively from the Python >= 3.10 standard library and perform zero outbound network calls.
+- **Zero Runtime Dependencies:** Runtime modules under `starshield/` MUST import exclusively from the Python >= 3.10 standard library and perform zero outbound network calls by default (the sole explicit opt-in network path is CLI `starshield seal --tsa-url`, transmitting only the 32-byte blind SHA-256 hash over DNS-pinned public HTTPS).
 
 ## 4. Mandatory Automated Testing & Coverage Policy
 

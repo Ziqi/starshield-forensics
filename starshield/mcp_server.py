@@ -3,7 +3,7 @@
 """
 Deterministic, strictly offline Model Context Protocol (MCP) stdio server for `starshield-forensics`.
 
-Exposes eight read-only deterministic tools over JSON-RPC 2.0 (`stdio`):
+Exposes ten read-only deterministic tools over JSON-RPC 2.0 (`stdio`):
   1. `starshield_demo`                    — Clean-room synthetic showcase across all engines (keyed HMAC mode)
   2. `starshield_precheck_leveldb`        — Zero-PII GO/PARTIAL/NO_GO_COMPACTED_OR_UNSUPPORTED LevelDB check
   3. `starshield_parse_leveldb_log`       — Structural `.log` WAL carver (`<IBAN_GB_9F3AC41D_01>`, zero raw prose)
@@ -12,6 +12,8 @@ Exposes eight read-only deterministic tools over JSON-RPC 2.0 (`stdio`):
   6. `starshield_inspect_image_tamper`    — PNG/JPEG ICC & 8BIM container structure observation (not tamper proof)
   7. `starshield_validate_financial_iocs` — Offline Luhn, IBAN, SWIFT, ABA, RF, LEI, TRON & EIP-55 syntax check
   8. `starshield_inspect_pdf_tamper`      — ISO 32000 PDF container structure & incremental revision observation
+  9. `starshield_verify_seal`             — Offline read-only verification of `starshield-evidence-seal/v1` & RFC 3161 `.tsr`
+ 10. `starshield_inspect_media_container` — Offline RIFF/WebP & ISO BMFF MP4/MOV structural metadata observation
 
 Privacy-by-Default Structural Airlock:
   `starshield mcp` is NOT a natural-language prompt-injection detector or sanitizer. Instead, default
@@ -46,8 +48,10 @@ from starshield.cli import (
     read_bounded_bytes,
     triage_exported_chatsvc_json,
 )
+from starshield.evidence_seal import apply_seal_redaction, verify_evidence_seal
 from starshield.image_containers import inspect_image_container
 from starshield.ioc_validators import VALIDATION_SCOPE_NOTE, extract_validated_iocs
+from starshield.media_containers import apply_media_redaction, inspect_media_container
 from starshield.leveldb_log import (
     VALID_SCHEMA_MODES,
     dumps_strict_json,
@@ -76,10 +80,10 @@ MCP_TOOLS: list[Dict[str, Any]] = [
         "name": "starshield_demo",
         "title": "Run StarShield Clean-Room Synthetic Demo",
         "description": (
-            "Execute StarShield's 6 deterministic offline triage engines on embedded 100% synthetic "
+            "Execute StarShield's deterministic offline triage engines on embedded 100% synthetic "
             "specification vectors (LevelDB 32KiB CRC32C WAL carving, Snappy .ldb SSTable carving, "
-            "PNG/JPEG ICC & 8BIM container inspection, Luhn/IBAN Mod-97/SWIFT validation, and UTC "
-            "timestamp corroboration)."
+            "PNG/JPEG/WebP/MP4 container inspection, RFC 3161 evidence seal verification, CASE/Timesketch "
+            "export summaries, Luhn/IBAN Mod-97/SWIFT validation, and UTC timestamp corroboration)."
         ),
         "inputSchema": {
             "type": "object",
@@ -267,6 +271,57 @@ MCP_TOOLS: list[Dict[str, Any]] = [
                 },
             },
             "required": ["pdf_path"],
+            "additionalProperties": False,
+        },
+        "annotations": _READ_ONLY_ANNOTATIONS,
+    },
+    {
+        "name": "starshield_verify_seal",
+        "title": "Verify Offline Evidence Chain Seal & RFC 3161 Timestamp",
+        "description": (
+            "STRICTLY OFFLINE READ-ONLY VERIFICATION: Verify a `starshield-evidence-seal/v1` JSON "
+            "envelope's deterministic SHA-256 manifest root, optional live file/directory digests, "
+            "and embedded or external DER RFC 3161 `.tsr` SHA-256 messageImprint/nonce binding "
+            "without making any network calls or touching private signing keys."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "seal_path": {
+                    "type": "string",
+                    "description": "Local path to a starshield-evidence-seal/v1 JSON envelope file.",
+                },
+                "target_path": {
+                    "type": "string",
+                    "description": "Optional local file or directory to re-hash against the sealed manifest.",
+                },
+                "tsr_path": {
+                    "type": "string",
+                    "description": "Optional external DER RFC 3161 .tsr response file.",
+                },
+            },
+            "required": ["seal_path"],
+            "additionalProperties": False,
+        },
+        "annotations": _READ_ONLY_ANNOTATIONS,
+    },
+    {
+        "name": "starshield_inspect_media_container",
+        "title": "Inspect RIFF/WebP & ISO BMFF MP4/MOV Container Structure",
+        "description": (
+            "CONTAINER STRUCTURE OBSERVATION ONLY (NOT TAMPER OR FORGERY DETECTION): Deterministically "
+            "inspect local RIFF/WebP (RFC 9649) and ISO BMFF MP4/MOV containers offline for VP8X/ICCP/XMP "
+            "chunks, ftyp brands, mvhd/tkhd UTC timestamps, and encoder tool cues with benign transcoding caveats."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "media_path": {
+                    "type": "string",
+                    "description": "Local path to a WebP, MP4, or MOV media container file.",
+                },
+            },
+            "required": ["media_path"],
             "additionalProperties": False,
         },
         "annotations": _READ_ONLY_ANNOTATIONS,
@@ -469,6 +524,46 @@ def _dispatch_tool_call(
                 "acquisition_manifest": build_acquisition_manifest(raw_bytes, pdf_path.name, redact=redact),
                 "pdf_container_analysis": apply_pdf_redaction(
                     inspect_pdf_container(raw_bytes, label),
+                    redact=redact,
+                    salt=session_salt,
+                ),
+            }
+        elif tool_name == "starshield_verify_seal":
+            raw_seal_p = arguments.get("seal_path")
+            if not isinstance(raw_seal_p, str) or not raw_seal_p.strip():
+                raise SafeDiagnosticError("'seal_path' must be a non-empty string")
+            seal_path = Path(raw_seal_p)
+            raw_env = read_bounded_bytes(seal_path, max_mb=max_mb, redact=redact)
+            env_obj = sanitize_json_value(json.loads(raw_env.decode("utf-8"), parse_int=_parse_bounded_json_int))
+            raw_target = arguments.get("target_path")
+            if raw_target is not None and (not isinstance(raw_target, str) or not raw_target.strip()):
+                raise SafeDiagnosticError("'target_path' must be a non-empty string when provided")
+            raw_tsr_p = arguments.get("tsr_path")
+            if raw_tsr_p is not None and (not isinstance(raw_tsr_p, str) or not raw_tsr_p.strip()):
+                raise SafeDiagnosticError("'tsr_path' must be a non-empty string when provided")
+            tsr_bytes = read_bounded_bytes(Path(raw_tsr_p), max_mb=1, redact=redact) if raw_tsr_p else None
+            ver = verify_evidence_seal(
+                env_obj,
+                target_path=Path(raw_target) if raw_target else None,
+                tsr_bytes=tsr_bytes,
+                max_mb=max_mb,
+            )
+            payload = {
+                "masked_mode": redact,
+                "seal_verification": apply_seal_redaction(ver, redact=redact, salt=session_salt),
+            }
+        elif tool_name == "starshield_inspect_media_container":
+            raw_media = arguments.get("media_path")
+            if not isinstance(raw_media, str) or not raw_media.strip():
+                raise SafeDiagnosticError("'media_path' must be a non-empty string")
+            media_path = Path(raw_media)
+            raw_bytes = read_bounded_bytes(media_path, max_mb=max_mb, redact=redact)
+            label = "[REDACTED_MEDIA_LABEL]" if redact else media_path.name
+            payload = {
+                "masked_mode": redact,
+                "acquisition_manifest": build_acquisition_manifest(raw_bytes, media_path.name, redact=redact),
+                "media_container_analysis": apply_media_redaction(
+                    inspect_media_container(raw_bytes, label),
                     redact=redact,
                     salt=session_salt,
                 ),
@@ -864,7 +959,7 @@ def run_mcp_stdio_server(
             raw_params = parsed.get("params")
             call_args = raw_params.get("arguments") if isinstance(raw_params, dict) else None
             if isinstance(call_args, dict):
-                for pk in ("target_path", "log_path", "json_path", "image_path", "pdf_path"):
+                for pk in ("target_path", "log_path", "json_path", "image_path", "pdf_path", "seal_path", "tsr_path", "media_path"):
                     pv = call_args.get(pk)
                     if isinstance(pv, str) and pv.strip():
                         cand_p = Path(pv)

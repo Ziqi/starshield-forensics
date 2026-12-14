@@ -41,12 +41,14 @@ ENTRYPOINT_MAIN = (
 ).encode("utf-8")
 
 PACKAGE_SUMMARY = (
-    "Deterministic, offline Chromium & Electron LevelDB (.log & Snappy .ldb/MANIFEST) carver, "
-    "PNG/JPEG/PDF structural container inspector, identifier check-digit verifier, and read-only MCP server."
+    "Deterministic, offline-by-default Chromium & Electron LevelDB (.log & Snappy .ldb/MANIFEST) carver, "
+    "PNG/JPEG/PDF/WebP/MP4 structural container inspector, tamper-evident RFC 3161/Ed25519 evidence sealer, "
+    "CASE/Timesketch exporter, identifier check-digit verifier, and strictly offline read-only MCP server."
 )
 PACKAGE_KEYWORDS = (
     "digital-forensics,dfir,leveldb,indexeddb,electron,png-metadata,"
-    "image-forensics,iban-validator,mcp,model-context-protocol,evidence-triage"
+    "image-forensics,webp,mp4,rfc3161,timestamping,case-uco,timesketch,"
+    "iban-validator,mcp,model-context-protocol,evidence-triage"
 )
 PACKAGE_CLASSIFIERS = (
     "Development Status :: 3 - Alpha",
