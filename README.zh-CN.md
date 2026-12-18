@@ -7,6 +7,8 @@
 [![Featured in This Week in 4n6](https://img.shields.io/badge/Featured_in-This_Week_in_4n6_(Week_48)-0f766e)](https://thisweekin4n6.com/2026/11/29/week-48-2026/)
 [![Forensic Focus Directory](https://img.shields.io/badge/Forensic_Focus-DFIR_Tool_Directory-1d4ed8)](https://www.forensicfocus.com/dfir-tool-directory/)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-ziqi-starshield-forensics-7f069a09/badge.svg)](https://www.tensorblock.co/mcp/servers/github-ziqi-starshield-forensics-7f069a09)
+
 > **[English (`README.md`)](./README.md)** | **简体中文**
 
 **面向数字取证与应急响应（DFIR）人员的默认纯离线、只读、零第三方运行依赖（Python >= 3.10 纯标准库）终端缓存、证据链封存与二进制容器初筛工具包（`<= v0.5.x` 各版本均为独立自研开源工程基线）：**
