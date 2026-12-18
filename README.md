@@ -7,6 +7,8 @@
 [![Featured in This Week in 4n6](https://img.shields.io/badge/Featured_in-This_Week_in_4n6_(Week_48)-0f766e)](https://thisweekin4n6.com/2026/11/29/week-48-2026/)
 [![Forensic Focus Directory](https://img.shields.io/badge/Forensic_Focus-DFIR_Tool_Directory-1d4ed8)](https://www.forensicfocus.com/dfir-tool-directory/)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-ziqi-starshield-forensics-7f069a09/badge.svg)](https://www.tensorblock.co/mcp/servers/github-ziqi-starshield-forensics-7f069a09)
+
 > **English** | **[简体中文 (`README.zh-CN.md`)](./README.zh-CN.md)**
 
 > **Offline Read-Only Chromium & Electron LevelDB `.log` / Snappy `.ldb` SSTable / `MANIFEST` Carver, Tamper-Evident `RFC 3161` / `Ed25519` Evidence Sealer, PNG/JPEG/PDF/WebP/MP4 Container Structure Inspector, `CASE`/`Timesketch` Exporter, Check-Digit Verifier & Structural `MCP` Server**
