@@ -57,7 +57,7 @@ PACKAGE_CLASSIFIERS = (
     "Programming Language :: Python :: 3",
     "Topic :: Security",
 )
-TEXT_NORMALIZE_SUFFIXES = {".py", ".json", ".md", ".toml", ".yml", ".yaml", ".cff", ".in", ".txt", ".pub"}
+TEXT_NORMALIZE_SUFFIXES = {".py", ".json", ".md", ".toml", ".yml", ".yaml", ".cff", ".in", ".txt", ".pub", ".svg"}
 
 
 def _read_normalized_bytes(src: Path) -> bytes:
@@ -240,6 +240,7 @@ def _collect_sdist_source_files() -> list[Path]:
         ("tests", {".py"}, set()),
         ("scripts", {".py"}, set()),
         ("benchmark", {".py", ".md"}, set()),
+        ("docs", {".svg"}, set()),
     )
     for sub, exts, exact_names in dir_rules:
         base_d = REPO_ROOT / sub

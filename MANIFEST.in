@@ -19,3 +19,4 @@ recursive-include examples *.py *.md *.ldb *.log CURRENT MANIFEST-*
 recursive-include tests *.py
 recursive-include scripts *.py
 recursive-include benchmark *.py *.md
+recursive-include docs *.svg
