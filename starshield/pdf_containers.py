@@ -35,6 +35,7 @@ import re
 import zlib
 from typing import Any, Callable, Dict, List
 
+from starshield._pdf_deep import analyze_pdf_deep_structure
 from starshield.ioc_validators import DEFAULT_EPHEMERAL_SALT, mask_identifier
 
 MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024  # 16 MiB single-stream anti-zip-bomb limit
@@ -2458,6 +2459,21 @@ def inspect_pdf_container(
     for rk, cnt in dec_risk_counts.items():
         risk_counts[rk] = risk_counts.get(rk, 0) + cnt
 
+    deep = analyze_pdf_deep_structure(raw, startxref_offsets)
+
+    if deep["is_encrypted"]:
+        # Legitimate bank PDFs commonly use owner-password AES/RC4 encryption;
+        # encrypted stream ciphertexts must not be misclassified as stream corruption.
+        container_errors = [
+            ce
+            for ce in container_errors
+            if ce.get("reason")
+            not in (
+                "Corrupted or truncated compressed PDF stream",
+                "Unexpected trailing bytes after stream EOF",
+            )
+        ]
+
     risk_markers: Dict[str, int] = {rk: cnt for rk, cnt in risk_counts.items() if cnt > 0}
     return {
         "artifact": effective_label,
@@ -2474,12 +2490,23 @@ def inspect_pdf_container(
         "incremental_revision_count": total_eof_count,
         "has_multiple_revisions": total_eof_count > 1,
         "trailing_bytes_after_final_eof": trailing_bytes,
+        "encryption_status": deep["encryption_status"],
+        "is_encrypted": deep["is_encrypted"],
+        "encryption_details": deep["encryption_details"],
+        "is_linearized": deep["is_linearized"],
+        "has_hybrid_xrefstm": deep["has_hybrid_xrefstm"],
+        "objstm_analysis": deep["objstm_analysis"],
+        "revision_classification": deep["revision_classification"],
+        "high_risk_content_tampering": deep["high_risk_content_tampering"],
+        "revision_analysis": deep["revision_analysis"],
+        "font_forensics": deep["font_forensics"],
         "info_metadata": info_metadata,
         "xmp_metadata": xmp_packets,
         "risk_markers": risk_markers,
         "container_errors": container_errors,
         "alternative_explanations": [
             "Multiple %%EOF / xref sections legitimately arise from electronic signatures, PDF form saves, annotation edits, incremental saves, or web linearization.",
+            "Encrypted PDFs (such as owner-password AES-protected bank statements) are reported honestly as ENCRYPTED_UNSUPPORTED without flagging tampering.",
             "Producer/Creator or XMP tool mismatches are an investigation triage lead and require bank-portal corroboration rather than standalone proof of falsification.",
         ],
     }
@@ -2555,6 +2582,26 @@ def apply_pdf_redaction(
         for cerr in cerrs:
             if isinstance(cerr, dict) and "byte_offset" in cerr:
                 cerr["byte_offset"] = None
+
+    rev_list = out.get("revision_analysis")
+    if isinstance(rev_list, list):
+        for rev in rev_list:
+            if isinstance(rev, dict) and "xref_offset" in rev:
+                rev["xref_offset"] = None
+
+    ff = out.get("font_forensics")
+    if isinstance(ff, dict):
+        if isinstance(ff.get("incremental_injected_subsets"), list):
+            ff["incremental_injected_subsets"] = [
+                mask_identifier(str(s), salt=run_salt) for s in ff["incremental_injected_subsets"]
+            ]
+        if isinstance(ff.get("anomalies"), list):
+            for anom in ff["anomalies"]:
+                if isinstance(anom, dict):
+                    if "font_subset" in anom:
+                        anom["font_subset"] = mask_identifier(str(anom["font_subset"]), salt=run_salt)
+                    if "base_font" in anom:
+                        anom["base_font"] = mask_identifier(str(anom["base_font"]), salt=run_salt)
 
     return out
 

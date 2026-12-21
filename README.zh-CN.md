@@ -1,91 +1,81 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/starshield-mark-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/assets/starshield-mark-light.svg"><img alt="StarShield" src="docs/assets/starshield-mark-light.svg" width="32" height="32" valign="middle"></picture> `starshield-forensics`（`v0.5.0` · 纯离线 LevelDB、证据链防篡改封存与容器结构初筛工具包）
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/starshield-mark-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/assets/starshield-mark-light.svg"><img alt="StarShield" src="docs/assets/starshield-mark-light.svg" width="32" height="32" valign="middle"></picture> `starshield-forensics` (`v0.6.0`)
 
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16602/badge)](https://www.bestpractices.dev/projects/16602)
-[![OpenSSF Scorecard](https://img.shields.io/endpoint?url=https%3A%2F%2Fziqi.github.io%2Fstarshield%2Fscorecard.json)](https://github.com/Ziqi/starshield-forensics/actions/workflows/scorecard.yml)
-[![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://github.com/Ziqi/starshield-forensics/attestations)
 [![PyPI](https://img.shields.io/pypi/v/starshield-forensics?label=PyPI%20%28PEP%20740%29&color=blue)](https://pypi.org/project/starshield-forensics/)
-[![Featured in This Week in 4n6](https://img.shields.io/badge/Featured_in-This_Week_in_4n6_(Week_48)-0f766e)](https://thisweekin4n6.com/2026/11/29/week-48-2026/)
-[![Forensic Focus Directory](https://img.shields.io/badge/Forensic_Focus-DFIR_Tool_Directory-1d4ed8)](https://www.forensicfocus.com/dfir-tool-directory/)
-[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-ziqi-starshield-forensics-7f069a09/badge.svg)](https://www.tensorblock.co/mcp/servers/github-ziqi-starshield-forensics-7f069a09)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16602/badge)](https://www.bestpractices.dev/projects/16602)
+[![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://github.com/Ziqi/starshield-forensics/attestations)
 
-> **[English (`README.md`)](./README.md)** | **简体中文**
+> **[English (`README.md`)](./README.md)** | **简体中文** · **文档门户：** <https://ziqi.github.io/starshield/> · **完整架构与命令手册：** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md)
 
-**面向数字取证与应急响应（DFIR）人员的默认纯离线、只读、零第三方运行依赖（Python >= 3.10 纯标准库）终端缓存、证据链封存与二进制容器初筛工具包（`<= v0.5.x` 各版本均为独立自研开源工程基线）：**
-- **工程与分发：** PyPI [`starshield-forensics 0.5.0`](https://pypi.org/project/starshield-forensics/)（GitHub Actions 源码可重现构建 + 离线 `Ed25519` 双重校验 + PyPI PEP 740 发布证明）· Homebrew `brew install Ziqi/tap/starshield-forensics`（独立 `libexec` 公式）· 可重现 `starshield.pyz` / `wheel` / `sdist`（SLSA Build Level 3 [`/attestations`](https://github.com/Ziqi/starshield-forensics/attestations)）· Zenodo Concept DOI [`10.5281/zenodo.24145804`](https://doi.org/10.5281/zenodo.24145804)（当前解析至已归档的 `v0.3.7`）
-- **行业周报与权威目录收录：** 获全球数字取证周报 [**《This Week in 4n6》（`Week 48 – 2026` 文章栏 + 软件发布栏双栏实名收录）**](https://thisweekin4n6.com/2026/11/29/week-48-2026/) · 入选英国 [**《Forensic Focus》官方工具目录**](https://www.forensicfocus.com/dfir-tool-directory/) · Google 官方库上游 `CRC32C` 漏洞验证报告 [`google/dfindexeddb#92`](https://github.com/google/dfindexeddb/issues/92) · [`FLOSS/fund`](https://dir.floss.fund/) 认证入池
-- **在线文档门户：** [`https://ziqi.github.io/starshield/`](https://ziqi.github.io/starshield/)
-
----
-
-## 核心定位与适用边界（`v0.5.0`）
-
-1. **终端 LevelDB `.log` 预写日志、纯标准库 Snappy `.ldb` SSTable 与 `MANIFEST` 墓碑融合（`precheck`、`parse-leveldb-log` & `parse-leveldb-store`）**：只读检测本地 Chromium 浏览器（`Chrome / Edge / Brave` Local Storage、既有 LevelDB 型 IndexedDB、浏览器扩展 `Local Extension Settings`）及 `Microsoft Teams / Slack / WhatsApp Web` 本地缓存，支持 32 KiB `.log` 帧与纯标准库 Snappy（`0x01`）/ 未压缩（`0x00`）`.ldb` 数据块的 Castagnoli `CRC32C`（多项式 `0x82F63B78`，LevelDB 掩码加数 `0xA282EAD8`）逐块校验、坏块隔离、多记录 `MANIFEST-*` `VersionEdit` 状态机重放及 `0x00` 物理删除墓碑对比，精确区分 `LIVE_ACTIVE`（现存记录）、`UI_SOFT_DELETED`（应用层软删除）、`LIVENESS_INDETERMINATE`（由于活跃区截断或 `MANIFEST` 损坏导致存活态待定）与 `TOMBSTONED_HISTORICAL_RECOVERED`（已被墓碑或覆写取代但从底层块成功寻回的历史记录）。
-2. **离线证据链防篡改封存、`RFC 3161` 可信时间戳与国际标准取证导出（`seal`、`verify-seal`、`export-case` & `export-timesketch`）**：采用读前/读后双 `SHA-256` 零改动校验（`O_RDONLY | O_NOFOLLOW`，拒接软链接与 FIFO），纯标准库构建与离线核验 `RFC 3161` ASN.1/DER `.tsq`/`.tsr`（默认 100% 离线，仅显式传入公网 HTTPS `--tsa-url` 时仅外发 32 字节盲哈希，零原件字节外传且内置反 SSRF 与禁用重定向守卫），支持本机 OpenSSH `Ed25519`（`SSHSIG`）签章及确定性 `CASE / UCO 1.3.0 JSON-LD` 与 `Google Timesketch JSONL` 导出。诚实双层核验声明：纯标准库核验 DER 结构、SHA-256 `messageImprint` 与 `nonce` 绑定（`imprint_binding_verified`）；完整 X.509 CMS 证书链验签（`cms_signature_verified`）需显式配合系统 `openssl ts -verify --tsa-ca-file`。
-3. **PNG / JPEG / PDF / WebP / MP4 / MOV 容器结构观察（`inspect-image`、`inspect-pdf` & `inspect-media`）**：纯标准库解析 PNG `IHDR/IDAT/IEND` CRC32 与 `iCCP`（单块 `16 MiB` / 单文件累计 `32 MiB` 上限）、多段 JPEG `APP2 ICC_PROFILE` / `APP13 (8BIM)`、ISO 32000 PDF 增量保存修订历史（结构化 `%%EOF` / `xref` / `startxref`、`/FlateDecode` `/Type /ObjStm` 元数据与 `/JavaScript` `/Launch` 线索）、RFC 9649 `RIFF/WebP`（`VP8X`/`ICCP`/`EXIF`/`XMP `）及 ISO BMFF `MP4/MOV`（`ftyp`/`mvhd`/`tkhd` Mac 纪元 UTC 时间戳、`udta/meta/ilst` 与 Adobe XMP `uuid`），强制附带操作系统重存、平台转码、电子签章与表单填写等良性成因提示——**仅作容器结构观察，绝不构成图像篡改或文档伪造鉴定**。
-4. **编码校验位语法核验与双模式脱敏（`starshield mcp` + `detokenize` + `shred-vault`）**：离线核验 `ISO/IEC 7812` 银行卡 `Luhn`、89 国 `ISO 13616 IBAN Mod-97`、250 地区 `ISO 9362 SWIFT/BIC`、美国 `ABA`、`ISO 11649 RF`、`ISO 17442 LEI`、`TRON TRC-20` Base58Check 及 `Ethereum EIP-55` 地址以排除 OCR 或抄录笔误。**校验位通过仅证明字符串符合数学编码格式，绝不代表存在欺诈，亦不证明任何交易实际发生。** `starshield mcp` 暴露 **10 项纯离线只读确定性工具**（新增 `starshield_verify_seal` 与 `starshield_inspect_media_container`，严禁暴露 `--tsa-url` 联网、私钥签名、`detokenize` 或 `shred-vault`）。
-
----
-
-## 四级认知确定性分层与存储格式边界
-
-每条输出均携带机器可读的认知等级（`OBSERVED` 物理观测 / `DERIVED` 确定性推算 / `INFERRED` 待外部印证线索 / `UNKNOWN` 本地证据边界外未知），并严格声明以下 `v0.5.0` 格式边界：
-
-| 目标检材与应用 | 底层存储格式 | `v0.5.0` 支持状态与边界 |
-| :--- | :--- | :--- |
-| **`Chrome / Edge / Brave` Local Storage、既有 LevelDB IndexedDB、浏览器扩展 `Local Extension Settings`、`Teams / Slack / WhatsApp Web` JSON 与 KV 缓存** | LevelDB `.log` WAL + Snappy `.ldb` SSTable + `MANIFEST-*` | **原生支持（`.log` + Snappy `.ldb` + `MANIFEST`）**：通过 `precheck`、`parse-leveldb-log` 与 `parse-leveldb-store` 实现坏块隔离、孤儿表识别、UTF-8 / 奇偶偏移 UTF-16LE JSON 与 LocalStorage KV 文本提取及墓碑历史对账 |
-| **证据链封存、时间戳与标准互操作导出** | `starshield-evidence-seal/v1` / DER `RFC 3161` / `CASE 1.3.0 JSON-LD` / `Timesketch JSONL` | **原生支持（`seal` / `verify-seal` / `export-case` / `export-timesketch`）**：默认 100% 离线，仅证明封存时刻之后的字节完整性，不代表采集前内容未被修改；完整 X.509 CMS 验签需传入 `--tsa-ca-file` 调用系统 `openssl` |
-| **Zstandard (`0x02`) 压缩块、纯二进制 Blink V8 `StructuredClone` 与外部 `.blob` 目录** | Zstd 压缩块 / V8 二进制 AST (`0xFF`) / IndexedDB `.blob` | 诚实统计 `zstd_unsupported_blocks_count`、`blink_v8_non_json_values_skipped` 与 `external_blob_warning`；`v0.5.0` **不解压** `0x02` Zstd 块、**不重组**外部 `.blob` 大对象，亦**不反序列化**非 JSON 的纯二进制 V8 对象 |
-| **`Chrome 156+` 新建站点 IndexedDB、`VS Code / Cursor state.vscdb`、原生加密 `WhatsApp Desktop messages.db`、`Discord SimpleCache`** | SQLite B-Tree / SQLCipher / `SimpleCache` | **不在 LevelDB 解析范围内**（`precheck` 支持 16 字节 `SQLite format 3\x00` 魔数无后缀文件分流识别；既有旧站点库仍留在 LevelDB，Chrome 156+ 新建库使用 SQLite，请使用 `sqlite3` 检查） |
-| **本地会话代号金库与销毁（`--vault-file` / `shred-vault`）** | 同机 `0600` 明文映射 JSON | Python 标准库不含原生 AEAD，Linux 建议置于内存盘 `/dev/shm`，macOS 建议置于 `0700` 私有目录（如 `~/.starshield/vault.json`）；`shred-vault` 仅对验证通过的金库文件执行尽力而为双遍逻辑覆写与 `unlink`，在 SSD/NVMe 或 APFS/Btrfs/ZFS CoW 卷上不承诺底层闪存块不可恢复擦除 |
-
----
-
-## 快速体验与 `MCP` 挂载
+**纯内存零落盘拦截 Velociraptor 离线采集 `SIGINT` 静默残卷、穿透拆解 PDF `/ObjStm` 增量篡改并寻回 Chromium/Electron LevelDB 物理墓碑记录——Python `>= 3.10` 纯标准库零第三方依赖，内置 `RFC 3161` / `Ed25519` 防篡改证据封存。**
 
 ```bash
-# 免克隆零安装体验内置 100% 净室合成样本（零网络外联）：
+uvx --from starshield-forensics starshield --pseudonymize ingest-velo-zip Collection_ENDPOINT01.zip --tsr-file seal.tsr
+```
+
+```text
+collection_completeness : PARTIAL_INTERRUPTED_COLLECTION  [Gate 3 SIGINT drop: All Matches Metadata=5 != Uploads=3]
+gate1_context_and_logs  : state=2 (exit 0 deceptive!) | gate2_byte_parity: 3/3 ZIP members match file_size
+gate4_leveldb_closure   : Chrome/Local Storage/leveldb CURRENT + 000005.ldb OK (MANIFEST-* missing -> metadata_degraded)
+deep_upload[0] PDF      : uploads/auto/C:/.../INV-2026.pdf -> 2 %%EOF revs | CONTENT_STREAM_OR_GLYPH_MUTATION (/ObjStm + TOUNICODE_CMAP_CONFLICT)
+deep_upload[1] LevelDB  : uploads/auto/C:/.../000005.ldb   -> Snappy CRC32C OK | 1 TOMBSTONED_HISTORICAL_RECOVERED record
+ioc_finding[0] Browser  : Status=Deleted | Origin=<ORIGIN_9F3AC41D_01> | Key=<KEY_9F3AC41D_01> | GBP 18,400.00 -> <IBAN_GB_9F3AC41D_01> (ISO 13616 Mod-97)
+ioc_finding[1] Browser  : Status=Live    | Origin=<ORIGIN_9F3AC41D_01> | TabId=42              | SWIFT <BIC_GB_9F3AC41D_01> (ISO 9362)
+read_only_invariance    : zip_pre_sha256 == zip_post_sha256 (verified=true, 0 bytes extracted to disk)
+seal_envelope           : starshield-evidence-seal/v1 | TIMESTAMPED_RFC3161 (imprint_binding_verified=true)
+interchange_ready       : starshield export-case / export-timesketch propagates PARTIAL_INTERRUPTED_COLLECTION warning
+```
+
+---
+
+## 四大核心能力（纯标准库 · 气隙环境开箱即用）
+
+1. **Velociraptor 离线采集包四重防残卷核销与流式串联（`ingest-velo-zip`）**：全程纯内存流式解析（`0` 磁盘解压），跨平台兼容解码 Windows `C%3A` / `%5C%5C.%5CC%3A`、`results/*%2F*.json` 与 Linux/macOS `%2Econfig` 路径并严防 `..`/软链接/AES/压缩炸弹；强制执行四重账实核销（`collection_context.json` 状态、`uploads.json` 逐文件字节守恒、`All Matches Metadata == Uploads == uploads.json` 秒抓 `SIGINT` 在途丢包、以及 `Chrome.LocalStorage` 目录闭包），检出残卷时在封存信封与 `CASE / Timesketch` 导出中诚实降级标注 `PARTIAL_INTERRUPTED_COLLECTION`。
+2. **ISO 32000-1 PDF `/ObjStm` 对象流与 `/ToUnicode` 字形映射深审（`inspect-pdf`）**：追踪 `/Prev` 交叉引用链、混合 `/XRefStm` 与 PNG 行预测器压缩 `/Type /XRef` 流，逐版本对比 `Type-2 /ObjStm` 内部对象变更——精准豁免合法 PAdES `/FT /Sig` 可视签章（`/AP`），直抓内容流/图像替换、`/ToUnicode` 数字映射篡改与 `/Widths` 字宽越界（同步提供 PNG/JPEG `inspect-image` 与 WebP/MP4/MOV `inspect-media` 容器结构观察及良性成因提示）。
+3. **Chromium & Electron LevelDB `.log` + Snappy `.ldb` + `MANIFEST` 四态恢复（`precheck`、`parse-leveldb-log`、`parse-leveldb-store`）**：逐块执行 Castagnoli `CRC32C`（`0x82F63B78`，掩码 `0xA282EAD8`）校验与 `MANIFEST-*` `VersionEdit` 状态机重放，精确对账 `LIVE_ACTIVE`、`UI_SOFT_DELETED`、`LIVENESS_INDETERMINATE` 与 `TOMBSTONED_HISTORICAL_RECOVERED` 记录。（*格式边界：`precheck` 识别 16 字节 `SQLite format 3\x00` 文件头——如 Chrome 156+ 新建站点 IndexedDB——以分流提示，本工具不解析 SQLite 数据库。*）
+4. **`RFC 3161` / `Ed25519` 证据链封存、标准导出与 `11` 工具只读 `MCP` 气闸（`seal`、`verify-seal`、`export-case`、`export-timesketch`、`mcp`）**：读前/读后双 `SHA-256` 零改动校验（`O_RDONLY | O_NOFOLLOW`）、纯标准库 DER `RFC 3161` 时间戳核验、89 国 IBAN / 250 地区 SWIFT / Luhn / ABA / RF / LEI / TRC-20 / EIP-55 数学语法校验（仅核验编码格式，不构成欺诈认定），以及 **11 项**默认隐去自由文本的纯离线只读 `stdio` MCP 工具。
+
+---
+
+## 快速上手与 `MCP` 挂载
+
+```bash
+# 免安装体验内置 100% 净室合成测试向量（零网络请求）：
 uvx --from starshield-forensics starshield demo
 
-# 或通过官方 PyPI / macOS & Linux Homebrew Tap 安装：
+# 通过官方 PyPI（PEP 740 数字证明）或 Homebrew 安装：
 pip install starshield-forensics
 # 或：brew install Ziqi/tap/starshield-forensics
-starshield demo
 
-# 克隆源码实测内置 < 16 KB 损坏 LevelDB 靶场样本与全部测试套件（详见 examples/README.md）：
-git clone https://github.com/Ziqi/starshield-forensics.git
-cd starshield-forensics
-python3 -m starshield precheck examples/corrupted_leveldb_challenge
-python3 -m starshield parse-leveldb-store examples/corrupted_leveldb_challenge
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
-PYTHONDONTWRITEBYTECODE=1 python3 -W error tests/fuzz_parsers.py --stdlib --iterations 3000
-PYTHONDONTWRITEBYTECODE=1 python3 benchmark/benchmark_suite.py
-PYTHONDONTWRITEBYTECODE=1 python3 scripts/verify_cross_tool_forensics.py
+# 离线核销 Velociraptor 采集 ZIP 并导出 CASE JSON-LD 与 Timesketch 时间线：
+starshield ingest-velo-zip Collection.zip --output velo_report.json
+starshield export-case velo_report.json --output velo_case.jsonld
+starshield export-timesketch velo_report.json --output velo_timeline.jsonl
 ```
 
-在 Claude Desktop / Cursor / Antigravity / Windsurf 中挂载 10 项纯离线只读确定性 `MCP` 工具（不传 `--vault-file` 时纯驻留内存；需跨会话还原时按平台配置）：
+在 Claude Desktop / Cursor / Antigravity / Windsurf 中挂载 `11` 项纯离线只读 `MCP` 工具：
 
-- **Linux（`tmpfs` 内存盘）：**
 ```json
 {
   "mcpServers": {
     "starshield-forensics": {
       "command": "uvx",
-      "args": ["--from", "starshield-forensics==0.5.0", "starshield", "--vault-file", "/dev/shm/starshield_vault.json", "mcp"]
+      "args": ["--from", "starshield-forensics==0.6.0", "starshield", "mcp"]
     }
   }
 }
 ```
 
-- **macOS（`0700` 私有用户目录，macOS 无 `/dev/shm`）：**
-```json
-{
-  "mcpServers": {
-    "starshield-forensics": {
-      "command": "uvx",
-      "args": ["--from", "starshield-forensics==0.5.0", "starshield", "--vault-file", "/Users/<you>/.starshield/vault.json", "mcp"]
-    }
-  }
-}
+---
+
+## 可重现构建验签、上游生态与合规治理
+
+```bash
+gh attestation verify starshield.pyz -R Ziqi/starshield-forensics
+ssh-keygen -Y verify -f KEYS.pub -I "2196305+Ziqi@users.noreply.github.com" -n file -s SHA256SUMS.sig < SHA256SUMS
+shasum -a 256 -c SHA256SUMS
 ```
 
-完整英文规格说明、双模式脱敏示例、损坏靶场指南（[`examples/README.md`](./examples/README.md)）、611 项向量验证脚本（[`scripts/verify_cross_tool_forensics.py`](./scripts/verify_cross_tool_forensics.py)，含 13 项外部工具差分对比 + 598 项规范与校验位核验）与签名验证步骤请参见 **[`README.md`](./README.md)**。
+- **架构细表、存储边界与完整命令参考：** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md) · [`examples/README.md`](./examples/README.md) · [`CHANGELOG.md`](./CHANGELOG.md)
+- **净室溯源与 611 组向量验证：** [`CLEANROOM_PROVENANCE.md`](./CLEANROOM_PROVENANCE.md) · [`VALIDATION_REPORT_FSR_ISO17025.md`](./VALIDATION_REPORT_FSR_ISO17025.md) · [`scripts/verify_cross_tool_forensics.py`](./scripts/verify_cross_tool_forensics.py) · [`benchmark/README.md`](./benchmark/README.md)
+- **上游合入与行业收录：** Rapid7 Velociraptor [`Artifact Exchange #1375`](https://docs.velociraptor.app/exchange/artifacts/pages/generic.forensics.starshieldleveldb/)、[`Velocidex/go-leveldb#1`](https://github.com/Velocidex/go-leveldb/pull/1) 与主仓 [`Velocidex/velociraptor#5257`](https://github.com/Velocidex/velociraptor/pull/5257) · [`google/dfindexeddb#92`](https://github.com/google/dfindexeddb/issues/92) · 《This Week in 4n6》（Week 48 双栏）与《Forensic Focus》目录 · Zenodo Concept DOI [`10.5281/zenodo.24145804`](https://doi.org/10.5281/zenodo.24145804)
+- **安全治理：** [`SECURITY.md`](./SECURITY.md) · [`SECURITY_ASSURANCE_CASE.md`](./SECURITY_ASSURANCE_CASE.md) · [`SECURITY-INSIGHTS.yml`](./SECURITY-INSIGHTS.yml) · [`GOVERNANCE.md`](./GOVERNANCE.md) · [`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) · MIT（`REUSE 3.3`）· 作者：**Ziqi Xiao**（`@Ziqi`）

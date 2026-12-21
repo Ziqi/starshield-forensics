@@ -105,7 +105,7 @@ def _run_cli(argv: list[str]) -> tuple[int, str, str]:
 
 class TestV050EvidenceSealMediaExport(unittest.TestCase):
     def test_01_evidence_seal_dual_hash_disk_tamper_fail_closed_and_guards(self) -> None:
-        self.assertEqual(__version__, "0.5.0")
+        self.assertEqual(__version__, "0.6.0")
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             ev_dir = root / "CANARY_EVIDENCE_DIR"
@@ -675,9 +675,10 @@ class TestV050EvidenceSealMediaExport(unittest.TestCase):
 
     def test_06_mcp_10_tools_offline_airlock_and_self_verifying_demo(self) -> None:
         by_name = {t["name"]: t for t in MCP_TOOLS}
-        self.assertEqual(len(by_name), 10)
+        self.assertEqual(len(by_name), 11)
         self.assertIn("starshield_verify_seal", by_name)
         self.assertIn("starshield_inspect_media_container", by_name)
+        self.assertIn("starshield_ingest_velo_zip", by_name)
         self.assertTrue(
             by_name["starshield_inspect_media_container"]["description"].startswith(
                 "CONTAINER STRUCTURE OBSERVATION ONLY"

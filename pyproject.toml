@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "starshield-forensics"
-version = "0.5.0"
-description = "Deterministic, offline-by-default Chromium & Electron LevelDB (.log & Snappy .ldb/MANIFEST) carver, PNG/JPEG/PDF/WebP/MP4 structural container inspector, tamper-evident RFC 3161/Ed25519 evidence sealer, CASE/Timesketch exporter, identifier check-digit verifier, and strictly offline read-only MCP server."
+version = "0.6.0"
+description = "Deterministic, offline-by-default Chromium & Electron LevelDB (.log & Snappy .ldb/MANIFEST) carver, in-memory Velociraptor collection ZIP 4-gate reconciler, ISO 32000 PDF /ObjStm & PNG/JPEG/WebP/MP4 container inspector, RFC 3161/Ed25519 evidence sealer, CASE/Timesketch exporter, check-digit verifier, and 11-tool offline MCP server."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

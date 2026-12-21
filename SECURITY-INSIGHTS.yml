@@ -1,7 +1,7 @@
 header:
   schema-version: '2.0.0'
-  last-updated: '2026-12-14'
-  last-reviewed: '2026-12-14'
+  last-updated: '2026-12-21'
+  last-reviewed: '2026-12-21'
   url: https://github.com/Ziqi/starshield-forensics/blob/main/SECURITY-INSIGHTS.yml
   comment: >
     Machine-readable OpenSSF Security Insights (v2.0.0) and OSPS baseline
@@ -52,11 +52,11 @@ project:
       Reporting (https://github.com/Ziqi/starshield-forensics/security/advisories/new)
       with a 48-hour acknowledgment SLA.
   documentation:
-    quickstart-guide: https://github.com/Ziqi/starshield-forensics#quick-tryout-uvx--installation-pip-pep-740--pyz
+    quickstart-guide: https://github.com/Ziqi/starshield-forensics#quickstart
     detailed-guide: https://ziqi.github.io/starshield/
     code-of-conduct: https://github.com/Ziqi/starshield-forensics/blob/main/CODE_OF_CONDUCT.md
     release-process: https://github.com/Ziqi/starshield-forensics/blob/main/SECURITY_ASSURANCE_CASE.md
-    signature-verification: https://github.com/Ziqi/starshield-forensics#cryptographic-release-verification--bit-for-bit-reproducibility-v050
+    signature-verification: https://github.com/Ziqi/starshield-forensics#release-verification
 
 repository:
   url: https://github.com/Ziqi/starshield-forensics
@@ -87,11 +87,11 @@ repository:
       url: https://github.com/Ziqi/starshield-forensics/blob/main/LICENSE
       expression: MIT
     distribution-points:
-      - uri: https://github.com/Ziqi/starshield-forensics/releases/tag/v0.5.0
+      - uri: https://github.com/Ziqi/starshield-forensics/releases/tag/v0.6.0
         comment: >
-          Official GitHub Release v0.5.0 with runner-built reproducible starshield.pyz, wheel, sdist,
+          Official GitHub Release v0.6.0 with runner-built reproducible starshield.pyz, wheel, sdist,
           and SPDX 2.3 SBOM (SLSA Build Level 3 + dual-verified maintainer Ed25519 SHA256SUMS.sig).
-      - uri: pkg:pypi/starshield-forensics@0.5.0
+      - uri: pkg:pypi/starshield-forensics@0.6.0
         comment: Python package identifier published via PyPI Trusted Publisher PEP 740 (stdlib-only runtime).
       - uri: https://doi.org/10.5281/zenodo.24145804
         comment: "CERN Zenodo Concept DOI (currently resolves to archived v0.3.7 record DOI 10.5281/zenodo.24156262)."
@@ -102,11 +102,11 @@ repository:
         comment: Sigstore Fulcio X.509 and Rekor transparency log attestations verifiable via gh attestation verify.
       - name: SLSA Build Level 3 Isolated Provenance (pyz, wheel, sdist & SBOM)
         predicate-uri: https://slsa.dev/provenance/v0.2
-        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.5.0/multiple.intoto.jsonl
+        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.6.0/multiple.intoto.jsonl
         comment: Isolated SLSA v0.2 Level 3 provenance for runner-built starshield.pyz, wheel, sdist, and SBOM via slsa-framework/slsa-github-generator, dual-verified against offline Ed25519 SHA256SUMS.sig.
       - name: Release SPDX 2.3 SBOM
         predicate-uri: https://spdx.dev/Document/v2.3
-        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.5.0/starshield-forensics-0.5.0.spdx.json
+        location: https://github.com/Ziqi/starshield-forensics/releases/download/v0.6.0/starshield-forensics-0.6.0.spdx.json
         comment: Deterministic ISO/IEC 5962:2021 SPDX 2.3 JSON Software Bill of Materials.
   security:
     assessments:

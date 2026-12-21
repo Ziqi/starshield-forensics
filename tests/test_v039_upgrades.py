@@ -66,7 +66,7 @@ class TestV039Upgrades(unittest.TestCase):
     def test_version_and_zero_commercial_or_stale_strings(self) -> None:
         stale_ver = ".".join(("0", "3", "6"))
         banned_fee = " ".join(("pilot", "fee"))
-        self.assertEqual(__version__, "0.5.0")
+        self.assertEqual(__version__, "0.6.0")
         for py_file in (REPO_ROOT / "starshield").glob("*.py"):
             src = py_file.read_text(encoding="utf-8")
             self.assertIn("SPDX-License-Identifier: MIT", src, f"Missing SPDX in {py_file.name}")
@@ -77,7 +77,7 @@ class TestV039Upgrades(unittest.TestCase):
             empty_dir = Path(tmp) / "empty_store"
             empty_dir.mkdir()
             pre = inspect_chromium_storage_path(empty_dir, redact=True)
-            self.assertEqual(pre["tool_version"], "starshield-forensics/0.5.0")
+            self.assertEqual(pre["tool_version"], "starshield-forensics/0.6.0")
             self.assertIn("Chrome 156+", pre["intake_guidance"])
             self.assertNotIn(banned_fee, json.dumps(pre).lower())
 

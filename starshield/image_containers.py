@@ -22,9 +22,12 @@ Epistemic Discipline:
 
 from __future__ import annotations
 
+import copy
 import struct
 import zlib
 from typing import Any, Dict, List, Tuple
+
+from starshield.ioc_validators import DEFAULT_EPHEMERAL_SALT, mask_identifier
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 JPEG_SOI = b"\xff\xd8"
@@ -565,3 +568,52 @@ def _inspect_jpeg(raw: bytes, label: str) -> Dict[str, Any]:
             "Metadata provenance is an investigation triage lead, not standalone proof of falsification.",
         ],
     }
+
+
+_STANDARD_PNG_CHUNKS = frozenset(
+    {
+        "IHDR", "PLTE", "IDAT", "IEND", "iCCP", "sRGB", "gAMA", "cHRM",
+        "pHYs", "tEXt", "zTXt", "iTXt", "tIME", "bKGD", "tRNS", "sBIT",
+        "hIST", "sPLT", "eXIf",
+    }
+)
+
+
+def apply_image_redaction(
+    img_report: Dict[str, Any],
+    redact: bool = True,
+    salt: bytes | None = None,
+) -> Dict[str, Any]:
+    """Return a deep-copied image report suppressing text previews, custom chunk tags, and ICC identifiers."""
+    out = copy.deepcopy(img_report)
+    if not redact:
+        return out
+    run_salt = DEFAULT_EPHEMERAL_SALT if salt is None else salt
+    out["artifact"] = "[REDACTED_IMAGE_LABEL]"
+    for ch in out.get("chunks_summary", []):
+        if isinstance(ch, dict):
+            if "chunk" in ch and ch.get("chunk") not in _STANDARD_PNG_CHUNKS:
+                ch["chunk"] = "[CUSTOM_PNG_CHUNK]"
+            if "type" in ch and ch.get("type") not in _STANDARD_PNG_CHUNKS:
+                ch["type"] = "[CUSTOM_PNG_CHUNK]"
+    for cerr in out.get("crc_errors", []):
+        if isinstance(cerr, dict):
+            if "chunk" in cerr and cerr.get("chunk") not in _STANDARD_PNG_CHUNKS:
+                cerr["chunk"] = "[CUSTOM_PNG_CHUNK]"
+            if "chunk_type" in cerr and cerr.get("chunk_type") not in _STANDARD_PNG_CHUNKS:
+                cerr["chunk_type"] = "[CUSTOM_PNG_CHUNK]"
+    for prof in out.get("icc_profiles", []):
+        if not isinstance(prof, dict):
+            continue
+        if not prof.get("valid_icc_header") and "reason" in prof:
+            prof["reason"] = "Invalid or non-ISO-15076-1 ICC profile header (raw signature bytes suppressed in masked mode)"
+        if prof.get("png_iccp_name"):
+            prof["png_iccp_name"] = mask_identifier(str(prof["png_iccp_name"]), salt=run_salt)
+        if prof.get("profile_creator"):
+            prof["profile_creator"] = mask_identifier(str(prof["profile_creator"]), salt=run_salt)
+        if prof.get("description_hint"):
+            prof["description_hint"] = mask_identifier(str(prof["description_hint"]), salt=run_salt)
+    for tag in out.get("software_text_chunks", []):
+        if isinstance(tag, dict):
+            tag["preview"] = "[REDACTED_TEXT_METADATA]"
+    return out

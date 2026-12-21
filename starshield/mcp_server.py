@@ -3,7 +3,7 @@
 """
 Deterministic, strictly offline Model Context Protocol (MCP) stdio server for `starshield-forensics`.
 
-Exposes ten read-only deterministic tools over JSON-RPC 2.0 (`stdio`):
+Exposes eleven read-only deterministic tools over JSON-RPC 2.0 (`stdio`):
   1. `starshield_demo`                    — Clean-room synthetic showcase across all engines (keyed HMAC mode)
   2. `starshield_precheck_leveldb`        — Zero-PII GO/PARTIAL/NO_GO_COMPACTED_OR_UNSUPPORTED LevelDB check
   3. `starshield_parse_leveldb_log`       — Structural `.log` WAL carver (`<IBAN_GB_9F3AC41D_01>`, zero raw prose)
@@ -14,6 +14,7 @@ Exposes ten read-only deterministic tools over JSON-RPC 2.0 (`stdio`):
   8. `starshield_inspect_pdf_tamper`      — ISO 32000 PDF container structure & incremental revision observation
   9. `starshield_verify_seal`             — Offline read-only verification of `starshield-evidence-seal/v1` & RFC 3161 `.tsr`
  10. `starshield_inspect_media_container` — Offline RIFF/WebP & ISO BMFF MP4/MOV structural metadata observation
+ 11. `starshield_ingest_velo_zip`         — In-memory Velociraptor collection ZIP 4-gate audit, deep container/IOC inspection & seal
 
 Privacy-by-Default Structural Airlock:
   `starshield mcp` is NOT a natural-language prompt-injection detector or sanitizer. Instead, default
@@ -63,6 +64,7 @@ from starshield.leveldb_log import (
 from starshield.leveldb_sstable import parse_leveldb_store
 from starshield.pdf_containers import apply_pdf_redaction, inspect_pdf_container
 from starshield.pseudonymizer import SessionPseudonymizer, extract_currency_amounts
+from starshield.velo_ingest import MAX_VELO_ZIP_MB, apply_velo_ingest_redaction, ingest_velociraptor_zip
 
 MAX_RPC_FRAME_BYTES = 4 * 1024 * 1024
 SUPPORTED_MCP_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -326,6 +328,34 @@ MCP_TOOLS: list[Dict[str, Any]] = [
         },
         "annotations": _READ_ONLY_ANNOTATIONS,
     },
+    {
+        "name": "starshield_ingest_velo_zip",
+        "title": "Stream-Ingest Velociraptor Offline Collection ZIP (4-Gate Audit & Deep Triage)",
+        "description": (
+            "STRICTLY IN-MEMORY READ-ONLY INGESTION (0 DISK EXTRACTION): Stream an offline Velociraptor "
+            "collection ZIP (decoding cross-platform Windows %3A/%5C and POSIX %2E paths while blocking "
+            "zip-slip, symlinks, AES, and zip-bombs), execute the 4-gate collection completeness audit "
+            "(catching SIGINT row mismatches and partial uploads), chain PDF /ObjStm/CMap, PNG/JPEG/WebP/MP4, "
+            "LevelDB CRC32C, and Chrome LocalStorage/SessionStorage check-digit IOCs, and emit a sealed "
+            "starshield-evidence-seal/v1 report masked by default."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "zip_path": {
+                    "type": "string",
+                    "description": "Local path to a read-only Velociraptor offline collection .zip file.",
+                },
+                "tsr_path": {
+                    "type": "string",
+                    "description": "Optional local DER RFC 3161 .tsr response file matching envelope_sha256.",
+                },
+            },
+            "required": ["zip_path"],
+            "additionalProperties": False,
+        },
+        "annotations": _READ_ONLY_ANNOTATIONS,
+    },
 ]
 
 _KNOWN_TOOL_NAMES = frozenset(tool["name"] for tool in MCP_TOOLS)
@@ -568,6 +598,36 @@ def _dispatch_tool_call(
                     salt=session_salt,
                 ),
             }
+        elif tool_name == "starshield_ingest_velo_zip":
+            raw_zip_p = arguments.get("zip_path")
+            if not isinstance(raw_zip_p, str) or not raw_zip_p.strip():
+                raise SafeDiagnosticError("'zip_path' must be a non-empty string")
+            raw_tsr_p = arguments.get("tsr_path")
+            if raw_tsr_p is not None and (not isinstance(raw_tsr_p, str) or not raw_tsr_p.strip()):
+                raise SafeDiagnosticError("'tsr_path' must be a non-empty string when provided")
+            eff_mb = min(int(max_mb), MAX_VELO_ZIP_MB)
+            raw_velo = ingest_velociraptor_zip(
+                Path(raw_zip_p),
+                tsr_path=Path(raw_tsr_p) if raw_tsr_p else None,
+                max_mb=eff_mb,
+                max_total_mb=max(128, eff_mb),
+            )
+            red_velo = apply_velo_ingest_redaction(
+                raw_velo,
+                redact=redact,
+                salt=session_salt,
+                pseudonymizer=active_pseudo,
+            )
+            payload = {
+                "masked_mode": redact,
+                "velociraptor_ingest_report": red_velo,
+            }
+            if active_pseudo is not None:
+                payload["pseudonym_session_id"] = active_pseudo.session_id
+                payload["pseudonym_session_tag"] = active_pseudo.session_tag
+                payload["pseudonym_token_counts"] = active_pseudo.token_counts()
+                if active_pseudo.cap_exceeded_categories():
+                    payload["pseudonym_cap_exceeded_categories"] = active_pseudo.cap_exceeded_categories()
         else:  # pragma: no cover
             raise SafeDiagnosticError("Unsupported tool name")
 
@@ -959,7 +1019,17 @@ def run_mcp_stdio_server(
             raw_params = parsed.get("params")
             call_args = raw_params.get("arguments") if isinstance(raw_params, dict) else None
             if isinstance(call_args, dict):
-                for pk in ("target_path", "log_path", "json_path", "image_path", "pdf_path", "seal_path", "tsr_path", "media_path"):
+                for pk in (
+                    "target_path",
+                    "log_path",
+                    "json_path",
+                    "image_path",
+                    "pdf_path",
+                    "seal_path",
+                    "tsr_path",
+                    "media_path",
+                    "zip_path",
+                ):
                     pv = call_args.get(pk)
                     if isinstance(pv, str) and pv.strip():
                         cand_p = Path(pv)

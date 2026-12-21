@@ -668,7 +668,7 @@ class TestAdversarialForensics(unittest.TestCase):
             self.assertEqual(by_id[3]["result"]["resources"], [])
             self.assertEqual(by_id[4]["result"]["resourceTemplates"], [])
             self.assertEqual(by_id[5]["result"]["prompts"], [])
-            self.assertEqual(len(by_id[6]["result"]["tools"]), 10)
+            self.assertEqual(len(by_id[6]["result"]["tools"]), 11)
 
             self.assertFalse(by_id[7]["result"]["isError"])
             pre_res = json.loads(by_id[8]["result"]["content"][0]["text"])

@@ -83,6 +83,11 @@ from starshield.pdf_containers import (  # noqa: E402
     build_synthetic_incremental_pdf,
     inspect_pdf_container,
 )
+from starshield.velo_ingest import (  # noqa: E402
+    SafeDiagnosticError as VeloSafeError,
+    apply_velo_ingest_redaction,
+    ingest_velociraptor_zip_bytes,
+)
 
 
 def fuzz_one_bytes(data: bytes) -> None:
@@ -185,6 +190,22 @@ def fuzz_one_bytes(data: bytes) -> None:
     tsr_res = parse_rfc3161_timestamp_response(data)
     if not isinstance(tsr_res.get("valid_der"), bool) or not isinstance(tsr_res.get("imprint_binding_verified"), bool):
         raise AssertionError("RFC 3161 parser failed to emit boolean verification flags")
+
+    try:
+        v_res = ingest_velociraptor_zip_bytes(
+            data,
+            label="fuzz_velo.zip",
+            max_member_bytes=128 * 1024,
+            max_total_bytes=256 * 1024,
+        )
+        v_snap = copy.deepcopy(v_res)
+        red_v = apply_velo_ingest_redaction(v_res, redact=True)
+        if v_res != v_snap:
+            raise AssertionError("apply_velo_ingest_redaction mutated input velo report in-place")
+        if red_v.get("artifact") != "[REDACTED_VELO_ZIP_LABEL]":
+            raise AssertionError("apply_velo_ingest_redaction failed to redact artifact label")
+    except VeloSafeError:
+        pass
 
     text = data.decode("utf-8", errors="replace")
     iocs = extract_validated_iocs(text, redact=False)

@@ -42,8 +42,9 @@ ENTRYPOINT_MAIN = (
 
 PACKAGE_SUMMARY = (
     "Deterministic, offline-by-default Chromium & Electron LevelDB (.log & Snappy .ldb/MANIFEST) carver, "
-    "PNG/JPEG/PDF/WebP/MP4 structural container inspector, tamper-evident RFC 3161/Ed25519 evidence sealer, "
-    "CASE/Timesketch exporter, identifier check-digit verifier, and strictly offline read-only MCP server."
+    "in-memory Velociraptor collection ZIP 4-gate reconciler, ISO 32000 PDF /ObjStm & PNG/JPEG/WebP/MP4 container inspector, "
+    "tamper-evident RFC 3161/Ed25519 evidence sealer, CASE/Timesketch exporter, identifier check-digit verifier, "
+    "and 11-tool strictly offline read-only MCP server."
 )
 PACKAGE_KEYWORDS = (
     "digital-forensics,dfir,leveldb,indexeddb,electron,png-metadata,"
@@ -207,7 +208,9 @@ def build_deterministic_wheel(out_path: Path) -> str:
 
 def _collect_sdist_source_files() -> list[Path]:
     explicit_top = (
+        "CHANGELOG.md",
         "CITATION.cff",
+        "CLEANROOM_PROVENANCE.md",
         "CODE_OF_CONDUCT.md",
         "CONTRIBUTING.md",
         "GOVERNANCE.md",
@@ -220,6 +223,7 @@ def _collect_sdist_source_files() -> list[Path]:
         "SECURITY-INSIGHTS.yml",
         "SECURITY.md",
         "SECURITY_ASSURANCE_CASE.md",
+        "VALIDATION_REPORT_FSR_ISO17025.md",
         "funding.json",
         "pyproject.toml",
     )
@@ -240,7 +244,7 @@ def _collect_sdist_source_files() -> list[Path]:
         ("tests", {".py"}, set()),
         ("scripts", {".py"}, set()),
         ("benchmark", {".py", ".md"}, set()),
-        ("docs", {".svg"}, set()),
+        ("docs", {".svg", ".md"}, set()),
     )
     for sub, exts, exact_names in dir_rules:
         base_d = REPO_ROOT / sub

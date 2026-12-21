@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "Release tag to build from source, verify, and attach SLSA L3 provenance to"
         required: false
-        default: "v0.5.0"
+        default: "v0.6.0"
         type: string
   release:
     types: [published]
@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || inputs.release_tag || 'v0.5.0' }}
+          ref: ${{ github.event.release.tag_name || inputs.release_tag || 'v0.6.0' }}
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -46,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="${EVENT_TAG:-${INPUT_TAG:-v0.5.0}}"
+          TAG="${EVENT_TAG:-${INPUT_TAG:-v0.6.0}}"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release tag format: $TAG" >&2
             exit 1
@@ -84,8 +84,8 @@ jobs:
           # Gate 2: Build pyz, wheel, and sdist natively from checked-out source on this isolated GitHub runner
           mkdir -p dist /tmp/release-sig
           python scripts/build_reproducible.py --all-dists --dist-dir dist --verify
-          if [[ "$TAG" == "v0.5.0" ]]; then
-            echo "f7e839311c2f7ffaba24752440e55f39a1730f7ff02082484fd1cdf34e273897  dist/starshield.pyz" | sha256sum -c -
+          if [[ "$TAG" == "v0.6.0" ]]; then
+            echo "05d36a93c2f44b57ca9bb07004c8d836b54de32f0c998ebcf31f8c09faf7f678  dist/starshield.pyz" | sha256sum -c -
           else
             echo "Refusing unpinned release tag $TAG: update pinned starshield.pyz SHA-256 before attestation" >&2
             exit 1

@@ -51,6 +51,7 @@ from starshield.evidence_seal import (
 )
 from starshield.exporters import export_case_uco_jsonld, export_timesketch_jsonl
 from starshield.image_containers import (
+    apply_image_redaction,
     build_valid_jpeg_with_icc_and_8bim,
     build_valid_png_with_iccp,
     inspect_image_container,
@@ -104,6 +105,11 @@ from starshield.pseudonymizer import (
     extract_currency_amounts,
     load_vault_strict,
     shred_vault_file,
+)
+from starshield.velo_ingest import (
+    MAX_VELO_ZIP_MB,
+    apply_velo_ingest_redaction,
+    ingest_velociraptor_zip,
 )
 
 MAX_DEFAULT_MB = 64
@@ -307,55 +313,6 @@ def apply_wal_record_redaction(
             rec["deletetime"] = redact_timestamp(rec.get("deletetime"))
             rec["edittime"] = redact_timestamp(rec.get("edittime"))
     out["ioc_validation_scope_note"] = VALIDATION_SCOPE_NOTE
-    return out
-
-
-_STANDARD_PNG_CHUNKS = frozenset(
-    {
-        "IHDR", "PLTE", "IDAT", "IEND", "iCCP", "sRGB", "gAMA", "cHRM",
-        "pHYs", "tEXt", "zTXt", "iTXt", "tIME", "bKGD", "tRNS", "sBIT",
-        "hIST", "sPLT", "eXIf",
-    }
-)
-
-
-def apply_image_redaction(
-    img_report: Dict[str, Any],
-    redact: bool = True,
-    salt: bytes | None = None,
-) -> Dict[str, Any]:
-    """Return a deep-copied image report suppressing text previews, custom chunk tags, and ICC identifiers."""
-    out = copy.deepcopy(img_report)
-    if not redact:
-        return out
-    run_salt = DEFAULT_EPHEMERAL_SALT if salt is None else salt
-    out["artifact"] = "[REDACTED_IMAGE_LABEL]"
-    for ch in out.get("chunks_summary", []):
-        if isinstance(ch, dict):
-            if "chunk" in ch and ch.get("chunk") not in _STANDARD_PNG_CHUNKS:
-                ch["chunk"] = "[CUSTOM_PNG_CHUNK]"
-            if "type" in ch and ch.get("type") not in _STANDARD_PNG_CHUNKS:
-                ch["type"] = "[CUSTOM_PNG_CHUNK]"
-    for cerr in out.get("crc_errors", []):
-        if isinstance(cerr, dict):
-            if "chunk" in cerr and cerr.get("chunk") not in _STANDARD_PNG_CHUNKS:
-                cerr["chunk"] = "[CUSTOM_PNG_CHUNK]"
-            if "chunk_type" in cerr and cerr.get("chunk_type") not in _STANDARD_PNG_CHUNKS:
-                cerr["chunk_type"] = "[CUSTOM_PNG_CHUNK]"
-    for prof in out.get("icc_profiles", []):
-        if not isinstance(prof, dict):
-            continue
-        if not prof.get("valid_icc_header") and "reason" in prof:
-            prof["reason"] = "Invalid or non-ISO-15076-1 ICC profile header (raw signature bytes suppressed in masked mode)"
-        if prof.get("png_iccp_name"):
-            prof["png_iccp_name"] = mask_identifier(str(prof["png_iccp_name"]), salt=run_salt)
-        if prof.get("profile_creator"):
-            prof["profile_creator"] = mask_identifier(str(prof["profile_creator"]), salt=run_salt)
-        if prof.get("description_hint"):
-            prof["description_hint"] = mask_identifier(str(prof["description_hint"]), salt=run_salt)
-    for tag in out.get("software_text_chunks", []):
-        if isinstance(tag, dict):
-            tag["preview"] = "[REDACTED_TEXT_METADATA]"
     return out
 
 
@@ -1223,6 +1180,20 @@ def main(argv: List[str] | None = None) -> int:
     p_vseal.add_argument("--allowed-signers", type=Path, default=None, help="Optional OpenSSH allowed_signers file for Ed25519 SSHSIG verification")
     p_vseal.add_argument("--signer-identity", type=str, default=None, help="Expected principal identity in --allowed-signers")
 
+    p_velo = sub.add_parser(
+        "ingest-velo-zip",
+        allow_abbrev=False,
+        help=(
+            "Stream-ingest an offline Velociraptor collection ZIP strictly in memory (0 disk extraction), "
+            "run 4-gate completeness reconciliation, chain PDF/image/media/LevelDB & check-digit IOCs, and seal"
+        ),
+    )
+    p_velo.add_argument("zip_file", type=Path, help="Read-only Velociraptor offline collection .zip archive")
+    p_velo.add_argument("--output", type=Path, default=None, help="Optional output path to persist full verifiable ingest report JSON")
+    p_velo.add_argument("--allow-overwrite", action="store_true", help="Allow replacing an existing --output file")
+    p_velo.add_argument("--tsr-file", type=Path, default=None, help="Optional external DER RFC 3161 .tsr response file matching envelope_sha256")
+    p_velo.add_argument("--ed25519-key", type=Path, default=None, help="Optional local OpenSSH Ed25519 private key file for SSHSIG signing")
+
     p_case = sub.add_parser(
         "export-case",
         allow_abbrev=False,
@@ -1291,11 +1262,12 @@ def main(argv: List[str] | None = None) -> int:
             "parse-leveldb-log",
             "parse-leveldb-store",
             "triage-json",
+            "ingest-velo-zip",
             "mcp",
         ):
             raise SafeDiagnosticError(
                 f"--pseudonymize / --vault-file is only supported by tokenizing subcommands "
-                f"(parse-leveldb-log, parse-leveldb-store, triage-json, mcp), not '{args.command}'"
+                f"(parse-leveldb-log, parse-leveldb-store, triage-json, ingest-velo-zip, mcp), not '{args.command}'"
             )
         if args.unredacted and args.command != "mcp":
             sys.stderr.write(
@@ -1501,6 +1473,50 @@ def main(argv: List[str] | None = None) -> int:
             )
             print(dumps_strict_json(apply_seal_redaction(ver, redact=redact, salt=run_salt), indent=2))
             return 0 if ver.get("verified") else 1
+
+        if args.command == "ingest-velo-zip":
+            _guard_vault_not_same_file(args.vault_file, args.zip_file)
+            if args.tsr_file is not None:
+                _guard_vault_not_same_file(args.vault_file, args.tsr_file)
+            if args.output is not None:
+                _guard_output_path_precheck(
+                    args.output,
+                    protected_paths=[args.zip_file, args.tsr_file, args.ed25519_key, args.hmac_key_file, args.vault_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            eff_max_mb = min(int(args.max_mb), MAX_VELO_ZIP_MB)
+            raw_velo = ingest_velociraptor_zip(
+                args.zip_file,
+                tsr_path=args.tsr_file,
+                ed25519_key_file=args.ed25519_key,
+                max_mb=eff_max_mb,
+                max_total_mb=max(128, eff_max_mb),
+            )
+            inv_ok = bool(raw_velo.get("read_only_invariance", {}).get("verified", True))
+            if args.output is not None and inv_ok:
+                _write_safe_output_atomic(
+                    args.output,
+                    dumps_strict_json(raw_velo, indent=2) + "\n",
+                    input_path=args.zip_file,
+                    extra_protected_paths=[args.tsr_file, args.ed25519_key, args.hmac_key_file, args.vault_file],
+                    allow_overwrite=args.allow_overwrite,
+                )
+            display_velo = apply_velo_ingest_redaction(
+                raw_velo,
+                redact=redact,
+                salt=run_salt,
+                pseudonymizer=pseudo,
+            )
+            if pseudo is not None and args.vault_file is not None:
+                pseudo.save_vault_atomic(args.vault_file, allow_overwrite=args.vault_overwrite)
+            if pseudo is not None:
+                display_velo["pseudonym_session_id"] = pseudo.session_id
+                display_velo["pseudonym_session_tag"] = pseudo.session_tag
+                display_velo["pseudonym_token_counts"] = pseudo.token_counts()
+                if pseudo.cap_exceeded_categories():
+                    display_velo["pseudonym_cap_exceeded_categories"] = pseudo.cap_exceeded_categories()
+            print(dumps_strict_json(display_velo, indent=2))
+            return 0 if inv_ok else 1
 
         if args.command == "export-case":
             if args.output is not None:

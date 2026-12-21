@@ -115,13 +115,29 @@ def export_case_uco_jsonld(
     graph: List[Dict[str, Any]] = []
     object_iris: List[str] = []
 
-    schema_ver = str(report.get("schema_version") or "")
-    envelope_sha = _valid_sha256_or_none(report.get("envelope_sha256")) or _valid_sha256_or_none(report.get("sha256"))
-    started_utc = _normalize_utc_timestamp(report.get("sealed_started_utc"))
-    completed_utc = _normalize_utc_timestamp(report.get("sealed_completed_utc")) or started_utc
+    is_velo_wrap = (
+        report.get("container_format") == "VELOCIRAPTOR_COLLECTION_ZIP"
+        and isinstance(report.get("seal_envelope"), dict)
+    )
+    seal_src: Dict[str, Any] = report["seal_envelope"] if is_velo_wrap else report
+    completeness = str(
+        report.get("collection_completeness")
+        or seal_src.get("collection_completeness")
+        or ""
+    ).strip()
+    completeness_warnings = (
+        seal_src.get("completeness_warnings")
+        if isinstance(seal_src.get("completeness_warnings"), list)
+        else []
+    )
 
-    if schema_ver == "starshield-evidence-seal/v1" and isinstance(report.get("items"), list):
-        valid_items = [it for it in report["items"] if isinstance(it, dict)]
+    schema_ver = str(seal_src.get("schema_version") or "")
+    envelope_sha = _valid_sha256_or_none(seal_src.get("envelope_sha256")) or _valid_sha256_or_none(report.get("sha256"))
+    started_utc = _normalize_utc_timestamp(seal_src.get("sealed_started_utc"))
+    completed_utc = _normalize_utc_timestamp(seal_src.get("sealed_completed_utc")) or started_utc
+
+    if schema_ver == "starshield-evidence-seal/v1" and isinstance(seal_src.get("items"), list):
+        valid_items = [it for it in seal_src["items"] if isinstance(it, dict)]
         sorted_items = sorted(
             valid_items,
             key=lambda x: (str(x.get("rel_path") or ""), str(x.get("sha256") or "").lower(), int(x.get("size_bytes") or 0)),
@@ -219,8 +235,8 @@ def export_case_uco_jsonld(
             }
         )
 
-    rfc_block = report.get("rfc3161") if isinstance(report.get("rfc3161"), dict) else None
-    ed_block = report.get("ed25519_signature") if isinstance(report.get("ed25519_signature"), dict) else None
+    rfc_block = seal_src.get("rfc3161") if isinstance(seal_src.get("rfc3161"), dict) else None
+    ed_block = seal_src.get("ed25519_signature") if isinstance(seal_src.get("ed25519_signature"), dict) else None
 
     if redact:
         action_desc = f"StarShield Forensics v{__version__} read-only acquisition & sealing (masked mode)"
@@ -229,6 +245,13 @@ def export_case_uco_jsonld(
             f"StarShield Forensics v{__version__} read-only acquisition & sealing"
             + (f" (envelope_sha256={envelope_sha})" if envelope_sha else "")
         )
+    if completeness == "PARTIAL_INTERRUPTED_COLLECTION":
+        warn_brief = "; ".join(str(w) for w in completeness_warnings[:3]) if completeness_warnings else "incomplete archive"
+        action_desc += (
+            f"; WARNING: collection_completeness=PARTIAL_INTERRUPTED_COLLECTION ({warn_brief})"
+        )
+    elif completeness == "COMPLETE_COLLECTION":
+        action_desc += "; collection_completeness=COMPLETE_COLLECTION"
     if rfc_block and isinstance(rfc_block.get("verification"), dict):
         ver = rfc_block["verification"]
         gt = _normalize_utc_timestamp(ver.get("gen_time_utc"))
@@ -285,20 +308,43 @@ def build_timesketch_events(
             ev.update(extra)
         events.append(ev)
 
-    # 1. Evidence Seal Envelope events
-    if report.get("schema_version") == "starshield-evidence-seal/v1":
-        env_sha = _valid_sha256_or_none(report.get("envelope_sha256"))
-        extra_seal: Dict[str, Any] = {"file_count": report.get("file_count")}
+    # 1. Evidence Seal Envelope events (including wrapped Velociraptor collection ZIP reports)
+    is_velo_wrap = (
+        report.get("container_format") == "VELOCIRAPTOR_COLLECTION_ZIP"
+        and isinstance(report.get("seal_envelope"), dict)
+    )
+    seal_rep: Dict[str, Any] = report["seal_envelope"] if is_velo_wrap else report
+    completeness = str(
+        report.get("collection_completeness")
+        or seal_rep.get("collection_completeness")
+        or ""
+    ).strip()
+
+    if seal_rep.get("schema_version") == "starshield-evidence-seal/v1":
+        env_sha = _valid_sha256_or_none(seal_rep.get("envelope_sha256"))
+        extra_seal: Dict[str, Any] = {"file_count": seal_rep.get("file_count")}
+        if completeness:
+            extra_seal["collection_completeness"] = completeness
         if not redact and env_sha:
             extra_seal["envelope_sha256"] = env_sha
         _emit(
-            report.get("sealed_completed_utc"),
+            seal_rep.get("sealed_completed_utc"),
             "Evidence Sealed",
             "starshield:evidence:seal",
-            f"StarShield read-only evidence seal created (files={report.get('file_count')}, invariant={report.get('read_only_invariance_verified')})",
+            f"StarShield read-only evidence seal created (files={seal_rep.get('file_count')}, invariant={seal_rep.get('read_only_invariance_verified')})",
             extra_seal,
         )
-        rfc = report.get("rfc3161")
+        if completeness == "PARTIAL_INTERRUPTED_COLLECTION":
+            warns = seal_rep.get("completeness_warnings") if isinstance(seal_rep.get("completeness_warnings"), list) else []
+            warn_txt = "; ".join(str(w) for w in warns[:3]) if warns else "Velociraptor archive failed 4-gate completeness check"
+            _emit(
+                seal_rep.get("sealed_completed_utc") or seal_rep.get("sealed_started_utc"),
+                "Collection Completeness Warning",
+                "starshield:velociraptor:completeness_warning",
+                f"WARNING: PARTIAL_INTERRUPTED_COLLECTION — {warn_txt}",
+                {"collection_completeness": "PARTIAL_INTERRUPTED_COLLECTION"},
+            )
+        rfc = seal_rep.get("rfc3161")
         if isinstance(rfc, dict) and isinstance(rfc.get("verification"), dict):
             ver = rfc["verification"]
             imp_ok = ver.get("imprint_binding_verified") is True
@@ -328,7 +374,7 @@ def build_timesketch_events(
                 extra_rfc,
             )
         if not redact:
-            for it in report.get("items", []):
+            for it in seal_rep.get("items", []):
                 if isinstance(it, dict) and it.get("mtime_utc"):
                     _emit(
                         it["mtime_utc"],
@@ -338,9 +384,18 @@ def build_timesketch_events(
                         {"file_sha256": it.get("sha256"), "rel_path": it.get("rel_path")},
                     )
 
-    # 2. Media Container (MP4/MOV) events
-    media_rep = report.get("media_container_analysis") if isinstance(report.get("media_container_analysis"), dict) else report
-    if media_rep.get("schema_version") == "starshield-media-container/v1":
+    # 2. Media Container (MP4/MOV) events (top-level or inside Velociraptor deep_upload_inspections)
+    media_sources: List[Dict[str, Any]] = []
+    media_top = report.get("media_container_analysis") if isinstance(report.get("media_container_analysis"), dict) else report
+    if media_top.get("schema_version") == "starshield-media-container/v1":
+        media_sources.append(media_top)
+    for dinsp in report.get("deep_upload_inspections", []) if isinstance(report.get("deep_upload_inspections"), list) else []:
+        if isinstance(dinsp, dict) and isinstance(dinsp.get("media_container_analysis"), dict):
+            m_sub = dinsp["media_container_analysis"]
+            if m_sub.get("schema_version") == "starshield-media-container/v1":
+                media_sources.append(m_sub)
+
+    for media_rep in media_sources:
         mvhd = media_rep.get("mvhd")
         lbl = "[REDACTED_MEDIA_LABEL]" if redact else str(media_rep.get("artifact") or "media")
         art_sha = _valid_sha256_or_none(media_rep.get("sha256"))
@@ -380,12 +435,15 @@ def build_timesketch_events(
                     trk_extra,
                 )
 
-    # 3. LevelDB WAL / Store recovered records (supports both wrapped CLI reports and raw parser dicts)
+    # 3. LevelDB WAL / Store recovered records (supports wrapped CLI reports, raw dicts, and Velociraptor deep inspections)
     leveldb_sources: List[Dict[str, Any]] = []
     for key in ("leveldb_wal_analysis", "leveldb_store_analysis"):
         sub = report.get(key)
         if isinstance(sub, dict):
             leveldb_sources.append(sub)
+    for dinsp in report.get("deep_upload_inspections", []) if isinstance(report.get("deep_upload_inspections"), list) else []:
+        if isinstance(dinsp, dict) and isinstance(dinsp.get("leveldb_analysis"), dict):
+            leveldb_sources.append(dinsp["leveldb_analysis"])
     if not leveldb_sources and isinstance(report.get("recovered_records"), list):
         leveldb_sources.append(report)
 

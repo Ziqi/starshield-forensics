@@ -33,11 +33,11 @@ jobs:
           python scripts/generate_spdx_sbom.py \
             --verify \
             --verify-pyz /tmp/ci-dists/starshield.pyz \
-            --wheel /tmp/ci-dists/starshield_forensics-0.5.0-py3-none-any.whl \
-            --sdist /tmp/ci-dists/starshield_forensics-0.5.0.tar.gz \
+            --wheel /tmp/ci-dists/starshield_forensics-0.6.0-py3-none-any.whl \
+            --sdist /tmp/ci-dists/starshield_forensics-0.6.0.tar.gz \
             --require-dists \
-            --output /tmp/ci-dists/starshield-forensics-0.5.0.spdx.json
-          python -c "import json; d=json.load(open('/tmp/ci-dists/starshield-forensics-0.5.0.spdx.json')); assert len(d['packages']) == 3 and all(len(p.get('checksums', [])) == 1 for p in d['packages'])"
+            --output /tmp/ci-dists/starshield-forensics-0.6.0.spdx.json
+          python -c "import json; d=json.load(open('/tmp/ci-dists/starshield-forensics-0.6.0.spdx.json')); assert len(d['packages']) == 3 and all(len(p.get('checksums', [])) == 1 for p in d['packages'])"
 
   test-and-package:
     runs-on: ubuntu-latest
@@ -74,11 +74,11 @@ jobs:
           python -c "import json; d=json.load(open('/tmp/pyz_demo.json')); assert d['engine_1_raw_leveldb_wal_carver']['corrupted_frames_count'] == 0"
       - name: Install deterministic wheel and verify CLI & python -m entrypoints outside repo tree
         run: |
-          python -m pip install --no-deps dist/starshield_forensics-0.5.0-py3-none-any.whl
+          python -m pip install --no-deps dist/starshield_forensics-0.6.0-py3-none-any.whl
           cd /tmp && python -m starshield --version
           cd /tmp && starshield demo > /tmp/demo_out.json
           python -c "import json; d=json.load(open('/tmp/demo_out.json')); assert d['engine_1_raw_leveldb_wal_carver']['corrupted_frames_count'] == 0"
           mkdir -p /tmp/precheck_smoke && starshield precheck /tmp/precheck_smoke > /tmp/pre_out.json
           python -c "import json; p=json.load(open('/tmp/pre_out.json')); assert p['precheck_manifest']['feasibility_verdict'] == 'NO_GO_COMPACTED_OR_UNSUPPORTED'"
           printf '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\n' | starshield mcp > /tmp/mcp_out.json
-          python -c "import json; m=json.load(open('/tmp/mcp_out.json')); assert len(m['result']['tools']) == 10"
+          python -c "import json; m=json.load(open('/tmp/mcp_out.json')); assert len(m['result']['tools']) == 11"
