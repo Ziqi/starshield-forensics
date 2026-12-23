@@ -4,7 +4,7 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16602/badge)](https://www.bestpractices.dev/projects/16602)
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://github.com/Ziqi/starshield-forensics/attestations)
 
-> **English** | **[简体中文 (`README.zh-CN.md`)](./README.zh-CN.md)** · **Docs:** <https://ziqi.github.io/starshield/> · **Full Reference:** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md)
+> **English** | **[简体中文 (`README.zh-CN.md`)](./README.zh-CN.md)** · **Docs:** <https://ziqi.github.io/starshield/> · **Full Reference:** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md) · **IndexedDB Binary Format Spec (`v1.0`):** [`docs/specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md`](./docs/specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md) ([DOI: `10.5281/zenodo.25553596`](https://doi.org/10.5281/zenodo.25553596))
 
 **Catch silently truncated Velociraptor offline collection ZIPs, `/ObjStm`-rewritten PDFs, and tombstoned Chromium/Electron LevelDB records completely offline—zero disk extraction, zero third-party dependencies (`Python >= 3.10` stdlib only), and `RFC 3161` / `Ed25519` tamper-evident sealing.**
 

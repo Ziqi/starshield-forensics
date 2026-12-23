@@ -4,7 +4,7 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16602/badge)](https://www.bestpractices.dev/projects/16602)
 [![SLSA 3](https://slsa.dev/images/gh-badge-level3.svg)](https://github.com/Ziqi/starshield-forensics/attestations)
 
-> **[English (`README.md`)](./README.md)** | **简体中文** · **文档门户：** <https://ziqi.github.io/starshield/> · **完整架构与命令手册：** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md)
+> **[English (`README.md`)](./README.md)** | **简体中文** · **文档门户：** <https://ziqi.github.io/starshield/> · **完整架构与命令手册：** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md) · **IndexedDB 二进制取证格式规范 (`v1.0`)：** [`docs/specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md`](./docs/specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md)（[DOI: `10.5281/zenodo.25553596`](https://doi.org/10.5281/zenodo.25553596)）
 
 **纯内存零落盘拦截 Velociraptor 离线采集 `SIGINT` 静默残卷、穿透拆解 PDF `/ObjStm` 增量篡改并寻回 Chromium/Electron LevelDB 物理墓碑记录——Python `>= 3.10` 纯标准库零第三方依赖，内置 `RFC 3161` / `Ed25519` 防篡改证据封存。**
 

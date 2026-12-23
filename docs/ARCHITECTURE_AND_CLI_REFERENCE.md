@@ -3,7 +3,7 @@
 
 # Architecture, Capability Boundaries & CLI/MCP Reference (`v0.6.0`)
 
-`starshield-forensics` is a strictly offline-by-default, read-only digital forensics, container structure, and evidence-sealing toolkit written in pure Python `>= 3.10` standard library (`dependencies = []`).
+`starshield-forensics` is a strictly offline-by-default, read-only digital forensics, container structure, and evidence-sealing toolkit written in pure Python `>= 3.10` standard library (`dependencies = []`). For the normative byte-level Chromium IndexedDB LevelDB & Blink wire format contract and reproducible 20-vector verifier, see [`specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md`](./specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md) ([DOI: `10.5281/zenodo.25553596`](https://doi.org/10.5281/zenodo.25553596)) and [`specs/verify_indexeddb_spec_vectors.py`](./specs/verify_indexeddb_spec_vectors.py).
 
 ---
 
