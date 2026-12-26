@@ -9,7 +9,7 @@
 
 > **[English](./README.md)** | **简体中文** · **文档门户：** <https://ziqi.github.io/starshield/> · **架构与命令手册：** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md) · **IndexedDB 格式规范 (`v1.0`)：** [`SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md`](./docs/specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md)（[DOI](https://doi.org/10.5281/zenodo.25553596)）
 
-**模型提取，代码裁决。** 面向气隙环境的纯只读（`"rb"` / `O_RDONLY | O_NOFOLLOW`）数字取证引擎与 `11` 工具 `stdio` MCP 服务端——`Python >= 3.10` 纯标准库实现，`0` 第三方依赖。
+面向气隙环境的纯只读（`"rb"` / `O_RDONLY | O_NOFOLLOW`）数字取证引擎与 `11` 工具 `stdio` MCP 服务端——`Python >= 3.10` 纯标准库实现，`0` 第三方依赖。
 
 ## 1. 快速上手与离线 `MCP`
 

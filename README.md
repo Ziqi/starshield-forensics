@@ -9,7 +9,7 @@
 
 > **English** | **[简体中文](./README.zh-CN.md)** · **Portal:** <https://ziqi.github.io/starshield/> · **CLI & Boundaries:** [`docs/ARCHITECTURE_AND_CLI_REFERENCE.md`](./docs/ARCHITECTURE_AND_CLI_REFERENCE.md) · **IndexedDB Spec (`v1.0`):** [`SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md`](./docs/specs/SPEC_CHROMIUM_INDEXEDDB_BINARY_FORMAT_V1.md) ([DOI](https://doi.org/10.5281/zenodo.25553596))
 
-**Models extract; deterministic code decides.** Air-gapped, read-only (`"rb"` / `O_RDONLY | O_NOFOLLOW`) digital forensics engine and 11-tool `stdio` MCP server in pure `Python >= 3.10` standard library (`0` third-party dependencies).
+Air-gapped, read-only (`"rb"` / `O_RDONLY | O_NOFOLLOW`) digital forensics engine and 11-tool `stdio` MCP server in pure `Python >= 3.10` standard library (`0` third-party dependencies).
 
 ## 1. Quickstart & Offline `MCP`
 

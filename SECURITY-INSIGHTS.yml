@@ -1,7 +1,7 @@
 header:
   schema-version: '2.0.0'
-  last-updated: '2026-12-21'
-  last-reviewed: '2026-12-21'
+  last-updated: '2026-12-26'
+  last-reviewed: '2026-12-26'
   url: https://github.com/Ziqi/starshield-forensics/blob/main/SECURITY-INSIGHTS.yml
   comment: >
     Machine-readable OpenSSF Security Insights (v2.0.0) and OSPS baseline
@@ -14,7 +14,7 @@ project:
   funding: https://ziqi.github.io/starshield/funding.json
   administrators:
     - name: Ziqi Xiao
-      affiliation: Independent Security Architect & Digital Forensics Researcher
+      affiliation: Computational Forensics · Deterministic Verification · AI Systems Security
       email: 2196305+Ziqi@users.noreply.github.com
       social: https://github.com/Ziqi
       primary: true
@@ -67,7 +67,7 @@ repository:
   no-third-party-packages: true
   core-team:
     - name: Ziqi Xiao
-      affiliation: Independent Security Architect & Digital Forensics Researcher
+      affiliation: Computational Forensics · Deterministic Verification · AI Systems Security
       email: 2196305+Ziqi@users.noreply.github.com
       social: https://github.com/Ziqi
       primary: true
