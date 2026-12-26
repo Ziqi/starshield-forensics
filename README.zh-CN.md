@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Ziqi Xiao -->
 <!-- SPDX-License-Identifier: MIT -->
 
-# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/starshield-mark-dark.svg"><source media="(prefers-color-scheme: light)" srcset="docs/assets/starshield-mark-light.svg"><img alt="StarShield" src="docs/assets/starshield-mark-light.svg" width="32" height="32" valign="middle"></picture> `starshield-forensics` (`v0.6.0`)
+# <picture><source media="(prefers-color-scheme: dark)" srcset="https://ziqi.github.io/starshield/assets/starshield-mark-dark.svg"><source media="(prefers-color-scheme: light)" srcset="https://ziqi.github.io/starshield/assets/starshield-mark-light.svg"><img alt="StarShield" src="https://ziqi.github.io/starshield/assets/starshield-mark-light.svg" width="32" height="32" valign="middle"></picture> `starshield-forensics` (`v0.6.0`)
 
 [![PyPI](https://img.shields.io/pypi/v/starshield-forensics?label=PyPI%20%28PEP%20740%29&color=blue)](https://pypi.org/project/starshield-forensics/)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16602/badge)](https://www.bestpractices.dev/projects/16602)
